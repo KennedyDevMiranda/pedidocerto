@@ -11,20 +11,6 @@
     <link rel="stylesheet" href="pedido.css" />
 </head>
 <body>
-    <!-- ══ BARRA DE ATIVIDADE AO VIVO ══ -->
-    <div class="live-bar" id="liveBar">
-        <div class="live-bar-inner">
-            <span class="live-dot"></span>
-            <span class="live-online"><strong id="liveCount">0</strong> pessoa(s) online agora</span>
-        </div>
-    </div>
-
-    <!-- ══ NOTIFICAÇÃO DE COMPRA ══ -->
-    <div class="purchase-toast" id="purchaseToast">
-        <span class="purchase-toast-icon">🛒</span>
-        <span class="purchase-toast-text" id="purchaseToastText"></span>
-    </div>
-
     <main class="app-shell">
         <!-- ══ NAVEGAÇÃO ══ -->
         <nav class="site-nav">
@@ -42,50 +28,14 @@
                         <span class="status-text"></span>
                     </div>
                     <h1>Faça seu Pedido</h1>
-                    <p>Escolha seus produtos favoritos, informe seu CPF e finalize com a forma de pagamento desejada.</p>
+                    <p>Escolha seus produtos favoritos, informe seu nome e telefone e finalize com a forma de pagamento desejada.</p>
                 </div>
                 <div class="hero-icon">🛒</div>
             </div>
         </header>
 
-        <!-- ══ TELA DE IDENTIFICAÇÃO POR CPF ══ -->
-        <section class="id-screen" id="telaIdentificacao">
-            <div class="id-card">
-                <div class="id-icon">👤</div>
-                <h2 class="id-title">Bem-vindo!</h2>
-                <p class="id-subtitle">Informe seu CPF para começar seu pedido</p>
-
-                <div id="welcomeBack" class="id-welcome hidden">
-                    <div class="id-welcome-name" id="welcomeNome"></div>
-                    <div class="id-welcome-cpf" id="welcomeCpf"></div>
-                </div>
-
-                <div class="form-grid" id="cpfInputArea">
-                    <div class="form-group">
-                        <label for="cpfIdentificacao">CPF</label>
-                        <input type="text" id="cpfIdentificacao" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" />
-                    </div>
-                </div>
-
-                <div class="remember-row">
-                    <input type="checkbox" id="chkLembrar" />
-                    <label for="chkLembrar">Lembrar meu CPF neste dispositivo</label>
-                </div>
-
-                <p class="terms-notice">
-                    Ao continuar, você concorda com nossos <a href="/termos" target="_blank" class="terms-link">Termos de Uso e Política de Privacidade</a>.
-                </p>
-
-                <button type="button" class="btn btn-primary id-btn" id="btnIdentificar">Continuar</button>
-
-                <div id="changeCpfArea" class="hidden" style="text-align:center;margin-top:10px">
-                    <button type="button" class="btn-change-cpf" id="btnTrocarCpf">Usar outro CPF</button>
-                </div>
-            </div>
-        </section>
-
         <!-- ══ WIZARD DE PEDIDO (inicia oculto) ══ -->
-        <section class="wizard-shell hidden" id="wizardShell">
+        <section class="wizard-shell" id="wizardShell">
             <div class="wizard-progress">
                 <div class="progress-step active" data-step="1">Produtos</div>
                 <div class="progress-step" data-step="2">Carrinho</div>
@@ -96,7 +46,6 @@
             </div>
 
             <form id="formPedido" autocomplete="off">
-                <input type="hidden" id="usuarioId" value="1" />
                 <input type="hidden" id="clienteId" value="" />
 
                 <!-- ETAPA 1 — CARDÁPIO -->
@@ -106,7 +55,6 @@
                         <p>Pesquise pelo nome e toque para adicionar ao pedido.</p>
                     </div>
 
-                    <div id="bannerCupons" class="cupons-banner hidden"></div>
 
                     <div class="search-box">
                         <input type="text" id="produtoBusca" placeholder="Buscar produto pelo nome ou descrição..." />
@@ -153,17 +101,9 @@
 
                     <div class="form-grid" style="margin-top:14px">
                         <div class="row two">
-                            <div class="form-group">
-                                <label for="codigoCupom">Cupom de desconto</label>
-                                <div class="inline-group">
-                                    <input type="text" id="codigoCupom" placeholder="Digite o código do cupom" />
-                                    <button type="button" class="btn btn-outline" id="btnAplicarCupom">Aplicar</button>
-                                </div>
-                                <small id="cupomStatus">Se possui um cupom, insira o código acima.</small>
-                            </div>
-                            <div class="form-group">
+                                                        <div class="form-group">
                                 <label for="observacao">Observação</label>
-                                <input type="text" id="observacao" placeholder="Observação geral do pedido (opcional)" />
+                                <input type="text" id="observacao" maxlength="300" placeholder="Observação geral do pedido (opcional)" />
                             </div>
                         </div>
                     </div>
@@ -174,41 +114,26 @@
                     </div>
                 </section>
 
-                <!-- ETAPA 3 — CLIENTE (CPF) -->
+                <!-- ETAPA 3 — CLIENTE -->
                 <section class="step-card" data-step="3">
                     <div class="section-head">
                         <h2>Identificação do cliente</h2>
-                        <p>Consulte o CPF para localizar o cadastro ou preencha os dados para criar um novo.</p>
+                        <p>Informe seu nome e telefone com DDD para este pedido.</p>
                     </div>
 
                     <div class="form-grid">
-                        <div class="form-group">
-                            <label for="cpf">CPF / Documento</label>
-                            <div class="inline-group">
-                                <input type="text" id="cpf" maxlength="14" placeholder="000.000.000-00" />
-                                <button type="button" class="btn btn-outline" id="btnConsultarCpf">Consultar</button>
-                            </div>
-                            <small>Se já cadastrado, os dados são preenchidos automaticamente.</small>
-                        </div>
-
-                        <div class="status-box" id="statusCliente">Informe o CPF e clique em Consultar.</div>
-
-                        <div class="row two">
+                                                <div class="row two">
                             <div class="form-group">
                                 <label for="nomeCliente">Nome completo</label>
-                                <input type="text" id="nomeCliente" placeholder="Nome do cliente" />
+                                <input type="text" id="nomeCliente" autocomplete="name" maxlength="100" placeholder="Nome do cliente" />
                             </div>
                             <div class="form-group">
                                 <label for="telefoneCliente">Telefone</label>
-                                <input type="text" id="telefoneCliente" placeholder="(00) 00000-0000" />
+                                <input type="tel" id="telefoneCliente" autocomplete="tel" maxlength="30" placeholder="(00) 00000-0000" />
                             </div>
                         </div>
 
-                        <div class="form-group">
-                            <label for="emailCliente">E-mail</label>
-                            <input type="email" id="emailCliente" placeholder="cliente@email.com" />
-                        </div>
-                    </div>
+                                            </div>
 
                     <div class="sticky-actions dual">
                         <button type="button" class="btn btn-secondary" data-prev>Voltar</button>
@@ -225,33 +150,18 @@
 
                     <!-- Abas de modo de entrega -->
                     <div class="address-tabs" id="addressTabs">
-                        <button type="button" class="address-tab" data-modo="cadastrado" id="tabCadastrado">
-                            <span class="address-tab-icon">📍</span>
-                            <span>Endereço Cadastrado</span>
-                        </button>
-                        <button type="button" class="address-tab" data-modo="retirada" id="tabRetirada">
+                                                <button type="button" class="address-tab" data-modo="retirada" id="tabRetirada">
                             <span class="address-tab-icon">🏪</span>
                             <span>Retirar no Local</span>
                         </button>
                         <button type="button" class="address-tab" data-modo="novo" id="tabNovo">
                             <span class="address-tab-icon">📝</span>
-                            <span>Novo Endereço</span>
+                            <span>Receber por entrega</span>
                         </button>
                     </div>
 
                     <!-- Painel: Endereço cadastrado -->
-                    <div class="address-panel hidden" id="panelCadastrado">
-                        <div class="address-info-card">
-                            <div class="address-info-icon">📍</div>
-                            <div>
-                                <strong>Endereço do cadastro</strong>
-                                <p id="enderecoCadastradoTexto">Nenhum endereço cadastrado.</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Painel: Retirada no estabelecimento -->
-                    <div class="address-panel hidden" id="panelRetirada">
+                                        <div class="address-panel hidden" id="panelRetirada">
                         <div class="address-info-card">
                             <div class="address-info-icon">🏪</div>
                             <div>
@@ -331,64 +241,25 @@
 
                     <div class="payment-grid" id="formasPagamento">
                         <button type="button" class="payment-option" data-value="1">💵 Dinheiro</button>
-                        <button type="button" class="payment-option" data-value="2">📱 Pix</button>
-                        <button type="button" class="payment-option" data-value="3">💳 Cartão de Crédito</button>
-                        <button type="button" class="payment-option" data-value="4">💳 Cartão de Débito</button>
-                        <button type="button" class="payment-option" data-value="5">📄 Boleto</button>
+                        <button type="button" class="payment-option" data-value="3">💳 Crédito no recebimento</button>
+                        <button type="button" class="payment-option" data-value="4">💳 Débito no recebimento</button>
                     </div>
 
                     <input type="hidden" id="formaPagamento" value="" />
-
-                    <!-- Usar pontos como desconto -->
-                    <div class="pontos-section" id="pontosSection" style="display:none;margin-top:14px">
-                        <div class="pontos-card">
-                            <div class="pontos-header">
-                                <span>🎯</span>
-                                <strong>Usar pontos de fidelidade</strong>
-                            </div>
-                            <p class="pontos-info" id="pontosInfo" style="font-size:.85rem;color:var(--muted);margin:6px 0"></p>
-                            <div class="inline-group" style="max-width:320px">
-                                <input type="number" id="pontosUsar" min="0" step="1" value="" placeholder="Quantidade de pontos" />
-                            </div>
-                            <small id="pontosValor" style="display:block;margin-top:4px;font-size:.85rem"></small>
-                            <small style="color:var(--muted)">100 pontos = R$ 1,00 de desconto.</small>
-                        </div>
-                    </div>
 
                     <div class="form-grid" style="margin-top:14px">
                         <div class="row two">
                             <div class="form-group">
                                 <label>🚚 Taxa de entrega</label>
                                 <div class="status-box success" style="font-size:1rem;font-weight:800;text-align:center">
-                                    R$ 3,00
+                                    <span id="taxaCheckoutTexto">A confirmar</span>
                                 </div>
-                                <small style="color:var(--muted)">Taxa fixa para todas as entregas.</small>
+                                <small style="color:var(--muted)">A taxa é informada pela loja. Retirada sem taxa.</small>
                             </div>
                             <div class="form-group" id="trocoGroup" style="display:none">
                                 <label for="trocoPara">💵 Troco para (R$)</label>
                                 <input type="number" id="trocoPara" min="0" step="0.01" value="" placeholder="Ex: 50,00" />
                                 <small id="trocoInfo" style="color:var(--muted)">Informe o valor que o cliente vai pagar em dinheiro.</small>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Seção PIX QR Code -->
-                    <div class="pix-section" id="pixSection" style="display:none">
-                        <div class="pix-card">
-                            <div class="pix-header">
-                                <span class="pix-logo">📱</span>
-                                <h3>Pagamento via Pix</h3>
-                                <p>Escaneie o QR Code ou copie o código para pagar</p>
-                            </div>
-                            <div class="pix-amount" id="pixAmount"></div>
-                            <div class="pix-qr-container" id="pixQrContainer"></div>
-                            <div class="pix-copiacola">
-                                <label>Pix Copia e Cola:</label>
-                                <div class="pix-code-box">
-                                    <input type="text" id="pixCopiaCola" readonly />
-                                    <button type="button" class="btn btn-outline pix-copy-btn" id="btnCopiarPix">📋 Copiar</button>
-                                </div>
-                                <small id="pixCopyStatus" style="color:var(--success);display:none">✅ Código copiado!</small>
                             </div>
                         </div>
                     </div>
@@ -434,52 +305,14 @@
                         <button type="button" class="btn btn-secondary" data-prev>Voltar</button>
                         <button type="submit" class="btn btn-primary" id="btnEnviar" disabled>Verificando disponibilidade…</button>
                     </div>
+                    <div id="reciboConvidado" class="status-box success" role="status" hidden></div>
+                    <button type="button" id="btnNovoPedido" class="btn btn-secondary" hidden>Novo pedido</button>
                 </section>
             </form>
         </section>
     </main>
 
-    <div class="toast" id="toast"></div>
-
-    <!-- ══ OVERLAY DE PAGAMENTO PIX (pós-pedido) ══ -->
-    <div class="pix-overlay" id="pixOverlay">
-        <div class="pix-overlay-content">
-            <div class="pix-overlay-header">
-                <span class="pix-overlay-icon">📱</span>
-                <h2>Pagamento via Pix</h2>
-                <p class="pix-overlay-pedido" id="pixOverlayPedido"></p>
-            </div>
-
-            <div class="pix-overlay-amount" id="pixOverlayAmount"></div>
-
-            <div class="pix-overlay-qr" id="pixOverlayQrContainer"></div>
-
-            <div class="pix-overlay-copiacola">
-                <label>Pix Copia e Cola:</label>
-                <div class="pix-code-box">
-                    <input type="text" id="pixOverlayCopiaCola" readonly />
-                    <button type="button" class="btn btn-outline pix-copy-btn" id="btnCopiarPixOverlay">📋 Copiar</button>
-                </div>
-                <small id="pixOverlayCopyStatus" style="color:var(--success);display:none">✅ Código copiado!</small>
-            </div>
-
-            <div class="pix-overlay-timer">
-                <small>⏱️ Aguardando confirmação do pagamento...</small>
-                <div class="pix-overlay-pulse"></div>
-            </div>
-
-            <div class="pix-overlay-actions">
-                <button type="button" class="btn btn-primary pix-confirm-btn" id="btnConfirmarPix">✅ Já paguei</button>
-                <button type="button" class="btn btn-secondary" id="btnPagarDepois">Pagar depois</button>
-            </div>
-
-            <div class="pix-overlay-result hidden" id="pixResultado">
-                <div class="pix-result-icon">✅</div>
-                <h3>Pagamento confirmado!</h3>
-                <p>Seu pedido foi marcado como <strong>Pago</strong>.</p>
-            </div>
-        </div>
-    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
     <footer class="app-footer">
     </footer>
@@ -491,7 +324,6 @@
     </div>
 
     <script src="config.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="pedido.js"></script>
 </body>
 </html>

@@ -3,37 +3,39 @@ const fs=require('node:fs'),vm=require('node:vm'),test=require('node:test'),asse
 const s=fs.readFileSync(require('node:path').join(__dirname,'pedido.js'),'utf8').replace(/\r\n/g,'\n');
 const grab=(from,to)=>{const x=s.indexOf(from),y=s.indexOf(to,x+from.length);assert(x>=0&&y>x);return s.slice(x,y);};
 function harness(){
- const nodes={btnEnviar:{disabled:undefined},avisoForaHorario:{style:{}},storeStatus:{style:{},querySelector:()=>({})}};
- const calls={post:0,client:0,status:0,categories:0,products:0};
- const ctx={apiStatus:{aberta:true},fixtureCache:{status:{estado:'aberta',aceitaPedidos:true}, produtos:[{id:1}]},API_BASE:'http://fixture.invalid',
- AbortController,setTimeout:()=>0,clearTimeout:()=>{},document:{getElementById:id=>nodes[id]||null},
+ const nodes={reciboConvidado:{hidden:true},btnNovoPedido:{hidden:true},btnEnviar:{disabled:undefined},avisoForaHorario:{style:{}},storeStatus:{style:{},querySelector:()=>({})}};
+ const calls={post:0,bodies:[],status:0,categories:0,products:0};
+ const ctx={crypto:require('node:crypto').webcrypto,apiStatus:{aberta:true,checkoutConvidado:true}, payload:{nome:'Teste',telefone:'27900000000',totalEsperado:11,modoEntrega:'retirada'},fixtureCache:{status:{estado:'aberta',aceitaPedidos:true}, produtos:[{id:1}]},API_BASE:'http://fixture.invalid',
+ AbortController,setTimeout:()=>0,clearTimeout:()=>{},document:{getElementById:id=>nodes[id]||null,querySelectorAll:()=>[]},
  lerCache:k=>ctx.fixtureCache[k],salvarCache:()=>{},
  CACHE_KEYS:{status:'status',produtos:'produtos'},ENDPOINTS:{criarPedido:'/pedidos'},
  carregarProdutos:()=>{calls.products++},carregarCategorias:()=>{calls.categories++},renderProdutos:()=>{},
- garantirClienteId:async()=>{calls.client++;return 1},montarPayload:()=>({}),showToast:()=>{},resetarPedido:()=>{},
+ montarPayload:()=>({...ctx.payload}),formatCurrency:String,preencherRevisao:()=>{},showToast:()=>{},
  fetch:async (url,opts)=>{
   if(url.endsWith('/api/status')){
    calls.status++;
    if(ctx.onStatus)await ctx.onStatus();
    return {ok:!ctx.force404,json:async()=>ctx.apiStatus};
   }
-  if(url==='/pedidos'&&opts.method==='POST'){calls.post++; return {ok:true,status:201,json:async()=>({pedidoId:4})};}
-  if(url.endsWith('/api/site/compra'))return {ok:true};
+  if(url==='/pedidos'&&opts.method==='POST'){
+   calls.post++;calls.bodies.push(JSON.parse(opts.body));if(ctx.lost)throw Error('Offline after send');
+   return {ok:true,status:201,json:async()=>({numeroPedido:'PED-T',valorTotal:11})};
+  }
   throw Error('Requisição inesperada: '+url);
  },
  state:{step:6,pedidoEmEnvio:false,pedidoRegistrado:false,sistemaOnline:null,estadoLoja:null,aceitaPedidos:null,produtos:[]}};
  const box=vm.createContext(ctx);
- vm.runInContext(grab('async function enviarPedido(e)', '/* ===================================================================')+'\n'+
- grab('function podeEnviarPedido()', 'atualizarBloqueioHorario();\nverificarStatusLoja();'),box);
+ vm.runInContext(grab('async function enviarPedido(e)', 'function atualizarTotalPagamento()')+'\n'+
+ grab('function atualizarTaxaEntrega()', 'atualizarBloqueioHorario();\nverificarStatusLoja();'),box);
  return {ctx,calls,btn:nodes.btnEnviar,check:()=>box.verificarStatusLoja(),send:()=>box.enviarPedido({preventDefault(){}})};
 }
-test('404 com cache aberto: mantém catálogo, bloqueia POST e cadastro',async()=>{
+test('404 com cache aberto: mantém catálogo e bloqueia o envio',async()=>{
  const h=harness(); h.ctx.force404=true; await h.check(); await h.send();
- assert.equal(h.ctx.state.produtos.length,1);assert.equal(h.btn.disabled,true);assert.equal(h.calls.post,0);assert.equal(h.calls.client,0);
+ assert.equal(h.ctx.state.produtos.length,1);assert.equal(h.btn.disabled,true);assert.equal(h.calls.post,0);
 });
 test('reconexão e estado fechado/pausado',async()=>{
  const h=harness();h.ctx.apiStatus={estado:'pausada',aceitaPedidos:true};await h.check();assert.equal(h.btn.disabled,true);
- h.ctx.force404=true;await h.check();h.ctx.apiStatus={aberta:true};h.ctx.force404=false;await h.check();
+ h.ctx.force404=true;await h.check();h.ctx.apiStatus={aberta:true,checkoutConvidado:true};h.ctx.force404=false;await h.check();
  assert.equal(h.btn.disabled,false);assert.equal(h.calls.categories,1);
  h.ctx.apiStatus={aberta:false};await h.check();assert.equal(h.btn.disabled,true);
 });
@@ -45,13 +47,42 @@ test('JSON vazio, site online=false, autorização sem booleano ou conflito mant
 });
 test('consulta ao enviar evita POST se API caiu depois de abrir',async()=>{
  const h=harness();await h.check();assert.equal(h.btn.disabled,false);h.ctx.force404=true;
- await h.send();assert.equal(h.calls.post,0);assert.equal(h.calls.client,0);assert.equal(h.btn.disabled,true);
+ await h.send();assert.equal(h.calls.post,0);assert.equal(h.btn.disabled,true);
 });
 test('duplo envio e finalização não disparam POST adicional',async()=>{
  const h=harness();await h.check();await Promise.all([h.send(),h.send()]);await h.send();
- assert.equal(h.calls.post,1);assert.equal(h.calls.client,1);assert.equal(h.btn.disabled,true);
+ assert.equal(h.calls.post,1);assert.equal(h.btn.disabled,true);
 });
 test('o checkout inicia com botão desabilitado e consulta categorias',()=>{
- const html=fs.readFileSync(require('node:path').join(__dirname,'pedido.html'),'utf8').replace(/\r\n/g,'\n');
- assert.match(html,/id="btnEnviar" disabled/);assert.match(s,/inicializarIdentificacao\(\);\s*carregarProdutos\(\);\s*carregarCategorias\(\);/);
+ const html=fs.readFileSync(require('node:path').join(__dirname,'pedido.html'),'utf8');
+ assert.match(html,/id="btnEnviar" disabled/);assert.match(s,/carregarProdutos\(\);\s*carregarCategorias\(\);/);
+});
+
+test('sem indicação explícita do novo checkout, não oferece envio',async()=>{
+ const h=harness();h.ctx.apiStatus={aberta:true,aceitaPedidos:true};await h.check();await h.send();
+ assert.equal(h.btn.disabled,true);assert.equal(h.calls.post,0);
+});
+test('reenvio após falha ambígua mantém a chave e impede pedido alterado',async()=>{
+ const h=harness();await h.check();h.ctx.lost=true;await h.send();
+ h.ctx.payload.nome='outro';await h.send();assert.equal(h.calls.post,1);
+ h.ctx.lost=false;h.ctx.payload.nome='Teste';await h.send();
+ assert.equal(h.calls.post,2);assert.equal(h.calls.bodies[0].chaveEnvio,h.calls.bodies[1].chaveEnvio);
+ assert.ok(!('clienteId' in h.calls.bodies[0]));assert.ok(!('documento' in h.calls.bodies[0]));
+});
+test('a página só pede nome e telefone e os acessos DOM continuam consistentes',()=>{
+ const html=fs.readFileSync(require('node:path').join(__dirname,'pedido.html'),'utf8');
+ assert.match(html,/id="nomeCliente"/);assert.match(html,/id="telefoneCliente"/);
+ assert.doesNotMatch(html,/id="(?:cpf|emailCliente|btnConfirmarPix)"/);
+ assert.doesNotMatch(s,/api\/(?:clientes|pedidos|pix|fidelidade)/);
+ const ids=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]));
+ for(const [,id] of s.matchAll(/getElementById\('([^']+)'\)/g))assert.ok(ids.has(id),id);
+});
+
+test('taxa considera bairro, cidade e UF juntos e não inventa cobertura',async()=>{
+ const h=harness();
+ h.ctx.state.modoEntrega='novo';h.ctx.state.endereco={cidade:'Cidade Teste',uf:'ES',bairro:'Báirro Teste'};
+ h.ctx.apiStatus.zonasEntrega=[{cidade:'Cidade Teste',uf:'ES',bairro:'Bairro Teste',taxa:3},{cidade:'Cidade Teste',uf:'ES',bairro:'Outro',taxa:5}];
+ await h.check();assert.equal(h.ctx.state.taxaEntrega,3);
+ h.ctx.state.endereco.bairro='Outro';await h.check();assert.equal(h.ctx.state.taxaEntrega,5);
+ h.ctx.state.endereco.uf='MG';await h.check();assert.equal(h.ctx.state.taxaEntrega,null);
 });
