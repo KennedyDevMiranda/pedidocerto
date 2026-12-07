@@ -62,20 +62,6 @@ function lerCache(key) {
     } catch { return null; }
 }
 
-function estaNoHorario(dados) {
-    if (!dados || !dados.diaAberto || !dados.horaAbertura || !dados.horaFechamento) return null;
-    const agora = new Date();
-    const [hA, mA] = dados.horaAbertura.split(':').map(Number);
-    const [hF, mF] = dados.horaFechamento.split(':').map(Number);
-    const minutosAgora = agora.getHours() * 60 + agora.getMinutes();
-    const minutosAbre = hA * 60 + (mA || 0);
-    const minutosFecha = hF * 60 + (mF || 0);
-    if (minutosFecha > minutosAbre) {
-        return minutosAgora >= minutosAbre && minutosAgora < minutosFecha;
-    }
-    return minutosAgora >= minutosAbre || minutosAgora < minutosFecha;
-}
-
 /* ---------- Estado global ---------- */
 
 const state = {
@@ -85,6 +71,8 @@ const state = {
     categoriaFiltro: 0, // 0 = Todas
     carrinho: [],
     sistemaOnline: null,
+    pedidoEmEnvio: false,
+    pedidoRegistrado: false,
     lojaAberta: null,
     estadoLoja: null,       // 'aberta', 'fechada', 'pausada', 'agendamento'
     aceitaPedidos: null,    // true/false — definido pela API
@@ -127,6 +115,8 @@ const state = {
 };
 
 function resetarPedido() {
+    state.pedidoRegistrado = false;
+    atualizarBloqueioHorario();
     state.carrinho = [];
     state.modoEntrega = 'novo';
     state.endereco = { cep: '', logradouro: '', numero: '', bairro: '', cidade: '', uf: '', complemento: '', referencia: '' };
@@ -1025,34 +1015,28 @@ function removerCupom() {
 
 async function enviarPedido(e) {
     e.preventDefault();
-    if (state.step !== 6) return;
-
-    // Bloquear pedido se loja não aceita pedidos
-    if (state.aceitaPedidos === false || state.lojaAberta === false) {
-        const mensagens = {
-            fechada: state.horarioTexto
-                ? `A loja está fechada no momento. Horário: ${state.horarioTexto}.`
-                : 'A loja está fechada no momento. Tente novamente mais tarde.',
-            pausada: state.mensagemLoja || 'Loja pausada temporariamente. Tente novamente em instantes.',
-            agendamento: 'No momento só aceitamos agendamentos pelo WhatsApp.'
-        };
-        const msg = mensagens[state.estadoLoja] || mensagens.fechada;
-        showToast(msg, 'error');
-        return;
-    }
-
-    // Sem conexão e sem cache de horário — não conseguimos verificar
-    if (!state.sistemaOnline && state.aceitaPedidos === null && state.lojaAberta === null) {
-        showToast('Não foi possível verificar o status da loja. Tente novamente em instantes.', 'error');
+    if (state.step !== 6 || state.pedidoEmEnvio || state.pedidoRegistrado) return;
+    if (!podeEnviarPedido()) {
+        showToast('Não foi possível confirmar que a loja está aceitando pedidos.', 'error');
         return;
     }
 
     const btn = document.getElementById('btnEnviar');
+    state.pedidoEmEnvio = true;
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner"></span>Enviando...';
 
     try {
+        await verificarStatusLoja();
+        if (!podeEnviarPedido()) {
+            showToast('Pedidos indisponíveis. Seu carrinho foi mantido.', 'error');
+            return;
+        }
         const clienteId = await garantirClienteId();
+        if (!podeEnviarPedido()) {
+            showToast('Pedidos indisponíveis. Seu carrinho foi mantido.', 'error');
+            return;
+        }
         const payload = montarPayload(clienteId);
 
         const resp = await fetch(ENDPOINTS.criarPedido, {
@@ -1064,6 +1048,7 @@ async function enviarPedido(e) {
         const data = await resp.json().catch(() => null);
 
         if (resp.ok || resp.status === 201) {
+            state.pedidoRegistrado = true;
             const num = data?.numeroPedido || `#${data?.pedidoId || ''}`;
 
             // Notificar atividade de compra para exibição ao vivo
@@ -1092,8 +1077,8 @@ async function enviarPedido(e) {
     } catch (err) {
         showToast(err.message || 'Sem conexão com o servidor.', 'error');
     } finally {
-        btn.disabled = false;
-        btn.textContent = 'Enviar Pedido';
+        state.pedidoEmEnvio = false;
+        atualizarBloqueioHorario();
     }
 }
 
@@ -1728,6 +1713,7 @@ document.getElementById('cpfIdentificacao').addEventListener('keydown', (e) => {
 
 inicializarIdentificacao();
 carregarProdutos();
+carregarCategorias();
 carregarCuponsDisponiveis();
 renderCarrinho();
 
@@ -1744,243 +1730,171 @@ renderCarrinho();
    BLOQUEIO VISUAL DE PEDIDO FORA DO HORÁRIO
    =================================================================== */
 
+function podeEnviarPedido() {
+    return state.sistemaOnline === true &&
+        state.estadoLoja === 'aberta' && state.aceitaPedidos === true;
+}
+
 function atualizarBloqueioHorario() {
-    const btnEnviar = document.getElementById('btnEnviar');
+    const botao = document.getElementById('btnEnviar');
     const aviso = document.getElementById('avisoForaHorario');
 
-    if (state.aceitaPedidos === true) {
-        // Loja aberta e aceitando pedidos
-        if (btnEnviar) {
-            btnEnviar.disabled = false;
-            btnEnviar.textContent = 'Enviar Pedido';
-        }
-        if (aviso) aviso.style.display = 'none';
-    } else if (state.lojaAberta === false || state.estadoLoja === 'fechada') {
-        // Loja fechada
-        if (btnEnviar) {
-            btnEnviar.disabled = true;
-            btnEnviar.textContent = '🔒 Fora do Horário';
-        }
-        if (aviso) {
-            aviso.textContent = state.horarioTexto
-                ? `⏰ Pedidos disponíveis das ${state.horarioTexto}`
-                : '⏰ Loja fechada no momento';
-            aviso.style.display = 'block';
-        }
+    let rotulo = 'Verificando disponibilidade…';
+    let mensagem = '';
+    if (state.sistemaOnline === false) {
+        rotulo = 'Pedidos indisponíveis';
+        mensagem = 'Não foi possível conectar à loja. Seu carrinho foi mantido.';
+    } else if (podeEnviarPedido()) {
+        rotulo = 'Enviar Pedido';
     } else if (state.estadoLoja === 'pausada') {
-        // Loja pausada temporariamente
-        if (btnEnviar) {
-            btnEnviar.disabled = true;
-            btnEnviar.textContent = '⏸ Pausada Temporariamente';
-        }
-        if (aviso) {
-            aviso.textContent = state.mensagemLoja || '⏸ Loja pausada temporariamente. Volte em breve!';
-            aviso.style.display = 'block';
-        }
+        rotulo = 'Pedidos pausados';
+        mensagem = state.mensagemLoja || 'Pedidos pausados temporariamente.';
     } else if (state.estadoLoja === 'agendamento') {
-        // Aceitando agendamentos
-        if (btnEnviar) {
-            btnEnviar.disabled = true;
-            btnEnviar.textContent = '📅 Apenas Agendamentos';
+        rotulo = 'Apenas agendamentos';
+        mensagem = state.mensagemLoja || 'A loja está aceitando somente agendamentos.';
+    } else if (state.estadoLoja === 'fechada') {
+        rotulo = 'Loja fechada';
+        mensagem = state.horarioTexto
+            ? 'Horário informado pela loja: ' + state.horarioTexto
+            : 'A loja está fechada no momento.';
+    } else if (state.sistemaOnline === true) {
+        rotulo = 'Pedidos indisponíveis';
+        mensagem = 'A loja não está aceitando pedidos agora.';
+    }
+
+    if (botao) {
+        botao.disabled = !podeEnviarPedido() || state.pedidoEmEnvio || state.pedidoRegistrado;
+        if (!state.pedidoEmEnvio) {
+            botao.textContent = state.pedidoRegistrado ? 'Pedido registrado' : rotulo;
         }
-        if (aviso) {
-            aviso.textContent = state.mensagemLoja || '📅 Aceitando agendamentos para retirada futura.';
-            aviso.style.display = 'block';
-        }
-    } else {
-        // null — sem dados de horário, permitir navegação mas não envio
-        if (btnEnviar) {
-            btnEnviar.disabled = true;
-            btnEnviar.textContent = 'Verificando horário...';
-        }
-        if (aviso) aviso.style.display = 'none';
+    }
+    if (aviso) {
+        aviso.textContent = mensagem;
+        aviso.style.display = mensagem ? 'block' : 'none';
     }
 }
 
-/* ===================================================================
-   STATUS DA LOJA (ONLINE / OFFLINE)
-   =================================================================== */
+const STORE_STATUS_INTERVAL = 15000;
+let consultaStatus = null;
 
-const STORE_STATUS_INTERVAL = 15000; // 15 segundos
-let storeOnline = null;
+function interpretarStatusLoja(dados) {
+    if (!dados || typeof dados !== 'object' || Array.isArray(dados) || dados.online === false) {
+        throw new Error('Status da loja indisponível.');
+    }
+    const temEstado = dados.estado !== undefined;
+    const estado = temEstado ? dados.estado
+        : dados.aberta === true ? 'aberta' : dados.aberta === false ? 'fechada' : null;
+    if (!['aberta', 'fechada', 'pausada', 'agendamento'].includes(estado)) {
+        throw new Error('Estado da loja ausente ou inválido.');
+    }
+    if (dados.aceitaPedidos !== undefined && typeof dados.aceitaPedidos !== 'boolean') {
+        throw new Error('Permissão de pedidos inválida.');
+    }
 
-async function verificarStatusLoja() {
+    return {
+        estado,
+        aceitaPedidos: estado === 'aberta' && dados.aberta !== false &&
+            (dados.aceitaPedidos === true ||
+             (dados.aceitaPedidos === undefined && dados.aberta === true))
+    };
+}
+
+function aplicarInformacoesDeLoja(dados) {
+    state.horarioTexto = '';
+    if (!dados || typeof dados !== 'object') return;
+    if (typeof dados.enderecoLoja === 'string' && dados.enderecoLoja) {
+        state.enderecoLoja = dados.enderecoLoja;
+        const texto = document.getElementById('enderecoLojaTexto');
+        if (texto) { texto.textContent = dados.enderecoLoja; texto.style.opacity = '1'; }
+    }
+    if (dados.diaAberto && typeof dados.horaAbertura === 'string' &&
+        typeof dados.horaFechamento === 'string' && dados.horaAbertura && dados.horaFechamento) {
+        const diaSeguinte = dados.horaFechamento <= dados.horaAbertura ? ' (dia seguinte)' : '';
+        state.horarioTexto = dados.horaAbertura + ' às ' + dados.horaFechamento + diaSeguinte;
+    }
+}
+
+function atualizarIndicadorLoja() {
     const badge = document.getElementById('storeStatus');
+    const texto = badge?.querySelector('.status-text');
     const banner = document.getElementById('offlineBanner');
-    const text = badge.querySelector('.status-text');
-
-    try {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 5000);
-        const resp = await fetch(`${API_BASE}/api/status`, { signal: ctrl.signal });
-        clearTimeout(timer);
-
-        if (resp.ok) {
-            const dados = await resp.json();
-
-            // Guardar no cache para uso offline
-            salvarCache(CACHE_KEYS.status, dados);
-
-            // Extrair estado da API (novo formato com estado/aceitaPedidos)
-            const estado = dados.estado || (dados.aberta !== false ? 'aberta' : 'fechada');
-            const aceitaPedidos = dados.aceitaPedidos !== undefined ? dados.aceitaPedidos : dados.aberta !== false;
-
-            state.estadoLoja = estado;
-            state.aceitaPedidos = aceitaPedidos;
-            state.mensagemLoja = dados.mensagem || '';
-
-            if (dados.enderecoLoja) {
-                state.enderecoLoja = dados.enderecoLoja;
-                const lojaTexto = document.getElementById('enderecoLojaTexto');
-                if (lojaTexto) { lojaTexto.textContent = dados.enderecoLoja; lojaTexto.style.opacity = '1'; }
-            }
-
-            // Sistema online
-            state.sistemaOnline = true;
-
-            // Carregar produtos na primeira vez
-            if (storeOnline !== true) {
-                storeOnline = true;
-                carregarProdutos();
-            }
-
-            if (estado === 'aberta') {
-                state.lojaAberta = true;
-                badge.className = 'store-status online';
-                text.textContent = 'Loja Aberta';
-                badge.style.opacity = '1';
-                if (banner) banner.classList.remove('visible');
-            } else if (estado === 'pausada') {
-                state.lojaAberta = true;
-                badge.className = 'store-status paused';
-                text.textContent = dados.mensagem || 'Loja Pausada';
-                badge.style.opacity = '1';
-                if (banner) {
-                    const bannerText = banner.querySelector('.offline-banner-text');
-                    if (bannerText) {
-                        bannerText.textContent = dados.mensagem || '⏸ Estamos pausados temporariamente. Navegue pelo cardápio!';
-                    }
-                    banner.classList.add('visible');
-                }
-            } else if (estado === 'agendamento') {
-                state.lojaAberta = false;
-                badge.className = 'store-status scheduling';
-                text.textContent = 'Aceitando Agendamentos';
-                badge.style.opacity = '1';
-                if (banner) {
-                    const bannerText = banner.querySelector('.offline-banner-text');
-                    if (bannerText) {
-                        bannerText.textContent = dados.mensagem || '📅 Aceitando agendamentos para retirada futura. Navegue pelo cardápio!';
-                    }
-                    banner.classList.add('visible');
-                }
-            } else {
-                // fechada
-                state.lojaAberta = false;
-                badge.className = 'store-status offline';
-                badge.style.opacity = '1';
-
-                if (dados.diaAberto && dados.horaAbertura) {
-                    const virada = dados.horaFechamento <= dados.horaAbertura;
-                    const ate = virada ? `${dados.horaFechamento} (dia seguinte)` : dados.horaFechamento;
-                    state.horarioTexto = `${dados.horaAbertura} às ${ate}`;
-                    text.textContent = `Loja Fechada · Abre ${dados.horaAbertura}`;
-                } else {
-                    state.horarioTexto = '';
-                    text.textContent = 'Loja Fechada';
-                }
-
-                if (banner) {
-                    const bannerText = banner.querySelector('.offline-banner-text');
-                    if (bannerText) {
-                        bannerText.textContent = state.horarioTexto
-                            ? `⏰ Estamos fechados agora — Horário: ${state.horarioTexto}. Navegue pelo cardápio e volte no horário de atendimento!`
-                            : '⏰ Estamos fechados agora. Volte mais tarde!';
-                    }
-                    banner.classList.add('visible');
-                }
-            }
-            atualizarBloqueioHorario();
-            return;
+    const bannerTexto = banner?.querySelector('.offline-banner-text');
+    let classe = 'offline';
+    let rotulo = 'Pedidos indisponíveis';
+    let aviso = 'Não foi possível verificar a disponibilidade. Você pode consultar o cardápio, mas o envio está desativado.';
+    if (state.sistemaOnline === true) {
+        if (podeEnviarPedido()) {
+            classe = 'online'; rotulo = 'Loja Aberta'; aviso = '';
+        } else if (state.estadoLoja === 'fechada') {
+            rotulo = 'Loja Fechada';
+            aviso = state.horarioTexto ? 'Horário informado pela loja: ' + state.horarioTexto : 'Loja fechada no momento.';
+        } else if (state.estadoLoja === 'pausada') {
+            classe = 'paused'; rotulo = 'Loja Pausada';
+            aviso = state.mensagemLoja || 'Pedidos pausados temporariamente.';
+        } else if (state.estadoLoja === 'agendamento') {
+            classe = 'scheduling'; rotulo = 'Aceitando Agendamentos';
+            aviso = state.mensagemLoja || 'A loja está aceitando somente agendamentos.';
         }
-        throw new Error();
-    } catch {
-        // Sistema offline — site permanece ativo, usa cache para determinar horário
-        state.sistemaOnline = false;
+    }
+    if (badge) {
+        badge.className = 'store-status ' + classe;
+        badge.style.opacity = '1';
+    }
+    if (texto) texto.textContent = rotulo;
+    if (bannerTexto) bannerTexto.textContent = aviso;
+    if (banner) banner.classList.toggle('visible', Boolean(aviso));
+    atualizarBloqueioHorario();
+}
 
-        // Carregar produtos do cache se ainda não carregados
+function verificarStatusLoja() {
+    if (consultaStatus) return consultaStatus;
+    consultaStatus = consultarStatusLoja().finally(() => { consultaStatus = null; });
+    return consultaStatus;
+}
+
+async function consultarStatusLoja() {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 5000);
+    const estavaOffline = state.sistemaOnline === false;
+    try {
+        const resp = await fetch(`${API_BASE}/api/status`, { signal: ctrl.signal, cache: 'no-store' });
+        if (!resp.ok) throw new Error('Status indisponível.');
+        const dados = await resp.json();
+        const status = interpretarStatusLoja(dados);
+        salvarCache(CACHE_KEYS.status, dados);
+        state.sistemaOnline = true;
+        state.estadoLoja = status.estado;
+        state.lojaAberta = status.estado === 'aberta' || status.estado === 'pausada';
+        state.aceitaPedidos = status.aceitaPedidos;
+        state.mensagemLoja = typeof dados.mensagem === 'string' ? dados.mensagem : '';
+        aplicarInformacoesDeLoja(dados);
+        if (estavaOffline) {
+            carregarProdutos();
+            carregarCategorias();
+        }
+    } catch {
+        // Cache é só para exibição: nunca autoriza checkout.
+        state.sistemaOnline = false;
+        state.estadoLoja = null;
+        state.lojaAberta = null;
+        state.aceitaPedidos = false;
+        state.mensagemLoja = '';
+        aplicarInformacoesDeLoja(lerCache(CACHE_KEYS.status));
+
         if (!state.produtos.length) {
-            const cached = lerCache(CACHE_KEYS.produtos);
-            if (cached && cached.length) {
-                state.produtos = cached;
+            const produtos = lerCache(CACHE_KEYS.produtos);
+            if (Array.isArray(produtos) && produtos.length) {
+                state.produtos = produtos;
                 renderProdutos();
             }
         }
-
-        // Carregar cupons do cache
-        const cachedCupons = lerCache(CACHE_KEYS.cupons);
-        if (cachedCupons && cachedCupons.length) {
-            renderCupons(cachedCupons);
-        }
-
-        // Carregar status do cache para endereço e horário
-        const cachedStatus = lerCache(CACHE_KEYS.status);
-        if (cachedStatus) {
-            if (cachedStatus.enderecoLoja) {
-                state.enderecoLoja = cachedStatus.enderecoLoja;
-                const lojaTexto = document.getElementById('enderecoLojaTexto');
-                if (lojaTexto) { lojaTexto.textContent = cachedStatus.enderecoLoja; lojaTexto.style.opacity = '1'; }
-            }
-
-            // Verificar horário localmente com dados em cache
-            const dentroHorario = estaNoHorario(cachedStatus);
-            if (dentroHorario === true) {
-                state.lojaAberta = true;
-                state.aceitaPedidos = true;
-                state.estadoLoja = 'aberta';
-                badge.className = 'store-status online';
-                text.textContent = 'Loja Aberta';
-                badge.style.opacity = '1';
-                if (banner) banner.classList.remove('visible');
-            } else {
-                state.lojaAberta = false;
-                state.aceitaPedidos = false;
-                state.estadoLoja = 'fechada';
-                badge.className = 'store-status offline';
-                badge.style.opacity = '1';
-                if (cachedStatus.diaAberto && cachedStatus.horaAbertura) {
-                    const virada = cachedStatus.horaFechamento <= cachedStatus.horaAbertura;
-                    const ate = virada ? `${cachedStatus.horaFechamento} (dia seguinte)` : cachedStatus.horaFechamento;
-                    state.horarioTexto = `${cachedStatus.horaAbertura} às ${ate}`;
-                    text.textContent = `Loja Fechada · Abre ${cachedStatus.horaAbertura}`;
-                } else {
-                    state.horarioTexto = '';
-                    text.textContent = 'Loja Fechada';
-                }
-                if (banner) {
-                    const bannerText = banner.querySelector('.offline-banner-text');
-                    if (bannerText) {
-                        bannerText.textContent = state.horarioTexto
-                            ? `⏰ Estamos fechados agora — Horário: ${state.horarioTexto}. Navegue pelo cardápio e volte no horário de atendimento!`
-                            : '⏰ Estamos fechados agora. Volte mais tarde!';
-                    }
-                    banner.classList.add('visible');
-                }
-            }
-            atualizarBloqueioHorario();
-        } else {
-            // Sem cache nenhum: manter cardápio visível, não mostrar "offline"
-            badge.className = 'store-status';
-            text.textContent = 'Consulte nosso horário';
-            badge.style.opacity = '1';
-            state.lojaAberta = null;
-            state.aceitaPedidos = null;
-            state.estadoLoja = null;
-            atualizarBloqueioHorario();
-        }
+    } finally {
+        clearTimeout(timer);
     }
+    atualizarIndicadorLoja();
 }
 
+atualizarBloqueioHorario();
 verificarStatusLoja();
 setInterval(verificarStatusLoja, STORE_STATUS_INTERVAL);
 
