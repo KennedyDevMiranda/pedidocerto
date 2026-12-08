@@ -283,7 +283,7 @@ function renderProdutos() {
                 : `<div class="product-price">${formatCurrency(p.preco)}</div>`;
 
             return `
-            <button type="button" class="product-card${temOferta ? ' product-card--promo' : ''}" data-produto-id="${p.id}">
+            <button type="button" class="product-card${temOferta ? ' product-card--promo' : ''}" data-produto-id="${p.id}"${podeEnviarPedido() ? '' : ' disabled'}>
                 ${p.imagemUrl
                     ? `<img src="${API_BASE}${escaparHtml(p.imagemUrl)}" alt="${escaparHtml(p.nome)}" class="product-img">`
                     : `<div class="product-img-placeholder">📦</div>`}
@@ -305,7 +305,15 @@ function renderProdutos() {
    CARRINHO
    =================================================================== */
 
-function adicionarAoCarrinho(produtoId) {
+async function confirmarCarrinhoDisponivel() {
+    if (podeEnviarPedido()) await verificarStatusLoja();
+    if (podeEnviarPedido()) return true;
+    showToast('Pedidos indisponíveis no momento. Você ainda pode consultar o cardápio.', 'error');
+    return false;
+}
+
+async function adicionarAoCarrinho(produtoId) {
+    if (!await confirmarCarrinhoDisponivel()) return;
     const p = state.produtos.find(x => x.id === produtoId);
     if (!p) return;
 
@@ -333,7 +341,8 @@ function adicionarAoCarrinho(produtoId) {
     showToast(`${p.nome} adicionado.`, 'success');
 }
 
-function alterarQuantidade(produtoId, delta) {
+async function alterarQuantidade(produtoId, delta) {
+    if (delta > 0 && !await confirmarCarrinhoDisponivel()) return;
     const item = state.carrinho.find(i => i.produtoId === produtoId);
     if (!item) return;
     const novo = item.quantidade + delta;
@@ -383,7 +392,7 @@ function renderCarrinho() {
             <div class="qty-box">
                 <button type="button" class="qty-btn" onclick="alterarQuantidade(${item.produtoId}, -1)">−</button>
                 <strong>${item.quantidade}</strong>
-                <button type="button" class="qty-btn" onclick="alterarQuantidade(${item.produtoId}, 1)">+</button>
+                <button type="button" class="qty-btn" data-acrescentar-item onclick="alterarQuantidade(${item.produtoId}, 1)"${podeEnviarPedido() ? '' : ' disabled'}>+</button>
             </div>
             <strong>${formatCurrency(item.quantidade * item.preco)}</strong>
             <button type="button" class="icon-btn" onclick="removerDoCarrinho(${item.produtoId})">✕</button>
@@ -706,7 +715,8 @@ document.getElementById('listaProdutos').addEventListener('click', (e) => {
     if (card) adicionarAoCarrinho(Number(card.dataset.produtoId));
 });
 
-document.getElementById('btnIrCarrinho').addEventListener('click', () => {
+document.getElementById('btnIrCarrinho').addEventListener('click', async () => {
+    if (!await confirmarCarrinhoDisponivel()) return;
     if (!state.carrinho.length) { showToast('Selecione pelo menos um produto.', 'error'); return; }
     irParaEtapa(2);
 });
@@ -817,6 +827,12 @@ function podeEnviarPedido() {
 function atualizarBloqueioHorario() {
     const botao = document.getElementById('btnEnviar');
     const aviso = document.getElementById('avisoForaHorario');
+    const bloqueado = !podeEnviarPedido();
+    const verCarrinho = document.getElementById('btnIrCarrinho');
+    if (verCarrinho) verCarrinho.disabled = bloqueado;
+    document.querySelectorAll('#listaProdutos [data-produto-id], [data-acrescentar-item]').forEach(c => {
+        c.disabled = bloqueado;
+    });
 
     let rotulo = 'Verificando disponibilidade…';
     let mensagem = '';
@@ -900,7 +916,7 @@ function atualizarIndicadorLoja() {
     const bannerTexto = banner?.querySelector('.offline-banner-text');
     let classe = 'offline';
     let rotulo = 'Pedidos indisponíveis';
-    let aviso = 'Não foi possível verificar a disponibilidade. Você pode consultar o cardápio, mas o envio está desativado.';
+    let aviso = 'Você pode consultar o cardápio, mas os pedidos estão indisponíveis no momento.';
     if (state.sistemaOnline === true) {
         if (podeEnviarPedido()) {
             classe = 'online'; rotulo = 'Loja Aberta'; aviso = '';

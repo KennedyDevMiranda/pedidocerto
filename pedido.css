@@ -2099,3 +2099,11 @@ body {
         transition-duration: 0.01ms !important;
     }
 }
+/* Catalogo continua legivel no modo somente consulta. */
+.product-card:disabled, .product-card:disabled:hover {
+    cursor: default;
+    opacity: 1;
+    transform: none;
+    filter: none;
+}
+.qty-btn:disabled, #btnIrCarrinho:disabled { cursor: not-allowed; opacity: .55; }

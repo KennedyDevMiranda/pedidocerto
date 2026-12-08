@@ -3,14 +3,15 @@ const fs=require('node:fs'),vm=require('node:vm'),test=require('node:test'),asse
 const s=fs.readFileSync(require('node:path').join(__dirname,'pedido.js'),'utf8').replace(/\r\n/g,'\n');
 const grab=(from,to)=>{const x=s.indexOf(from),y=s.indexOf(to,x+from.length);assert(x>=0&&y>x);return s.slice(x,y);};
 function harness(){
- const nodes={reciboConvidado:{hidden:true},btnNovoPedido:{hidden:true},btnEnviar:{disabled:undefined},avisoForaHorario:{style:{}},storeStatus:{style:{},querySelector:()=>({})}};
+ const nodes={btnIrCarrinho:{disabled:undefined},reciboConvidado:{hidden:true},btnNovoPedido:{hidden:true},btnEnviar:{disabled:undefined},avisoForaHorario:{style:{}},storeStatus:{style:{},querySelector:()=>({})}};
+ const card={disabled:undefined}; const plus={disabled:undefined};
  const calls={post:0,bodies:[],status:0,categories:0,products:0};
  const ctx={crypto:require('node:crypto').webcrypto,apiStatus:{aberta:true,checkoutConvidado:true}, payload:{nome:'Teste',telefone:'27900000000',totalEsperado:11,modoEntrega:'retirada'},fixtureCache:{status:{estado:'aberta',aceitaPedidos:true}, produtos:[{id:1}]},API_BASE:'http://fixture.invalid',
- AbortController,setTimeout:()=>0,clearTimeout:()=>{},document:{getElementById:id=>nodes[id]||null,querySelectorAll:()=>[]},
+ AbortController,setTimeout:()=>0,clearTimeout:()=>{},document:{getElementById:id=>nodes[id]||null,querySelectorAll:()=>[card,plus]},
  lerCache:k=>ctx.fixtureCache[k],salvarCache:()=>{},
  CACHE_KEYS:{status:'status',produtos:'produtos'},ENDPOINTS:{criarPedido:'/pedidos'},
  carregarProdutos:()=>{calls.products++},carregarCategorias:()=>{calls.categories++},renderProdutos:()=>{},
- montarPayload:()=>({...ctx.payload}),formatCurrency:String,preencherRevisao:()=>{},showToast:()=>{},
+ montarPayload:()=>({...ctx.payload}),formatCurrency:String,preencherRevisao:()=>{},showToast:()=>{},renderCarrinho:()=>{},
  fetch:async (url,opts)=>{
   if(url.endsWith('/api/status')){
    calls.status++;
@@ -23,11 +24,12 @@ function harness(){
   }
   throw Error('Requisição inesperada: '+url);
  },
- state:{step:6,pedidoEmEnvio:false,pedidoRegistrado:false,sistemaOnline:null,estadoLoja:null,aceitaPedidos:null,produtos:[]}};
+ state:{step:6,pedidoEmEnvio:false,pedidoRegistrado:false,sistemaOnline:null,estadoLoja:null,aceitaPedidos:null,produtos:[],carrinho:[]}};
  const box=vm.createContext(ctx);
- vm.runInContext(grab('async function enviarPedido(e)', 'function atualizarTotalPagamento()')+'\n'+
+ vm.runInContext(grab('async function confirmarCarrinhoDisponivel()', 'function getResumo()')+'\n'+
+ grab('async function enviarPedido(e)', 'function atualizarTotalPagamento()')+'\n'+
  grab('function atualizarTaxaEntrega()', 'atualizarBloqueioHorario();\nverificarStatusLoja();'),box);
- return {ctx,calls,btn:nodes.btnEnviar,check:()=>box.verificarStatusLoja(),send:()=>box.enviarPedido({preventDefault(){}})};
+ return {ctx,calls,card,plus,continuar:nodes.btnIrCarrinho,add:id=>box.adicionarAoCarrinho(id),qty:(id,n)=>box.alterarQuantidade(id,n),btn:nodes.btnEnviar,check:()=>box.verificarStatusLoja(),send:()=>box.enviarPedido({preventDefault(){}})};
 }
 test('404 com cache aberto: mantém catálogo e bloqueia o envio',async()=>{
  const h=harness(); h.ctx.force404=true; await h.check(); await h.send();
@@ -85,4 +87,17 @@ test('taxa considera bairro, cidade e UF juntos e não inventa cobertura',async(
  await h.check();assert.equal(h.ctx.state.taxaEntrega,3);
  h.ctx.state.endereco.bairro='Outro';await h.check();assert.equal(h.ctx.state.taxaEntrega,5);
  h.ctx.state.endereco.uf='MG';await h.check();assert.equal(h.ctx.state.taxaEntrega,null);
+});
+
+test('pausa bloqueia cartao, aumento e continuar sem limpar o carrinho', async()=>{
+ const h=harness(); h.ctx.state.produtos=[{id:7,nome:'Suco',preco:5,estoque:6}];
+ await h.add(7); assert.equal(h.ctx.state.carrinho.length,0);
+ await h.check(); await h.add(7);
+ assert.equal(h.ctx.state.carrinho[0].quantidade,1);
+ h.ctx.apiStatus={estado:'pausada',aberta:true,aceitaPedidos:false,checkoutConvidado:true};
+ await h.add(7); await h.qty(7,1);
+ assert.equal(h.ctx.state.carrinho[0].quantidade,1);
+ assert.equal(h.card.disabled,true); assert.equal(h.plus.disabled,true); assert.equal(h.continuar.disabled,true);
+ h.ctx.apiStatus={aberta:true,checkoutConvidado:true}; await h.check();
+ assert.equal(h.card.disabled,false); await h.qty(7,1); assert.equal(h.ctx.state.carrinho[0].quantidade,2);
 });
