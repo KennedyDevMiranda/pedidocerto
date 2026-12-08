@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
-    <link rel="stylesheet" href="pedido.css?v=enderecos-1" />
+    <link rel="stylesheet" href="pedido.css?v=participacao-1" />
 </head>
 <body>
     <main class="app-shell">
@@ -319,6 +319,23 @@
                     <li id="passoConcluido">Concluído</li>
                 </ol>
                 <p id="infoAcompanhamento" class="acompanhamento-nota"></p>
+                <section id="participacaoPedido" class="participacao-pedido" aria-label="Avaliação e fidelidade" hidden>
+                    <p id="pontosDoPedido" hidden></p>
+                    <form id="formAvaliacaoPedido" hidden>
+                        <h3>Como foi seu pedido?</h3>
+                        <label for="notaPedido">Nota</label>
+                        <select id="notaPedido" required>
+                            <option value="">Escolha uma nota</option>
+                            <option value="5">5 — Excelente</option><option value="4">4 — Muito bom</option>
+                            <option value="3">3 — Regular</option><option value="2">2 — Ruim</option>
+                            <option value="1">1 — Muito ruim</option>
+                        </select>
+                        <label for="comentarioPedido">Comentário (opcional)</label>
+                        <textarea id="comentarioPedido" maxlength="500" rows="3"></textarea>
+                        <button id="btnEnviarAvaliacaoPedido" class="btn btn-primary" type="submit">Enviar avaliação</button>
+                    </form>
+                    <p id="avisoAvaliacaoPedido" role="status" aria-live="polite"></p>
+                </section>
                 <div class="acompanhamento-acoes">
                     <button type="button" id="btnAtualizarAcompanhamento" class="btn btn-secondary">Atualizar status</button>
                     <button type="button" id="btnNovoPedido" class="btn btn-primary">Novo pedido</button>
@@ -334,7 +351,6 @@
             <a href="/" class="nav-link">🏠 Início</a>
             <a href="/pedido" class="nav-link active" aria-current="page">🛒 Pedidos</a>
             <button type="button" class="nav-link acompanhamento-link" id="linkAcompanhamento" hidden>Acompanhar pedido</button>
-            <a href="/feedback" class="nav-link">⭐ Feedback & Fidelidade</a>
         </nav>
     </footer>
 
@@ -345,6 +361,6 @@
     </div>
 
     <script src="config.js"></script>
-    <script src="pedido.js?v=enderecos-1"></script>
+    <script src="pedido.js?v=participacao-1"></script>
 </body>
 </html>

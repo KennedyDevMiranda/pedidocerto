@@ -7,6 +7,7 @@
 const ENDPOINTS = {
     criarPedido: `${API_BASE}/api/checkout/convidado`,
     acompanhar: `${API_BASE}/api/checkout/convidado/acompanhar`,
+    avaliar: `${API_BASE}/api/checkout/convidado/avaliar`,
     listarProdutos: (busca = '') => {
         const q = busca ? `?busca=${encodeURIComponent(busca)}` : '';
         return `${API_BASE}/api/produtos${q}`;
@@ -922,6 +923,59 @@ function exibirStatusAcompanhamento() {
     });
 }
 
+
+function exibirParticipacao(p, data = {}) {
+    const box = document.getElementById('participacaoPedido');
+    const form = document.getElementById('formAvaliacaoPedido');
+    const aviso = document.getElementById('avisoAvaliacaoPedido');
+    const pontos = document.getElementById('pontosDoPedido');
+    const concluido = p.status === 'concluido';
+    const pode = concluido && data.podeAvaliar === true;
+    const ja = concluido && data.jaAvaliado === true;
+    const credito = concluido && Number.isInteger(data.pontosDoPedido) && data.pontosDoPedido > 0
+        ? data.pontosDoPedido : 0;
+    box.hidden = !(pode || ja || credito);
+    form.hidden = !pode;
+    aviso.textContent = ja ? 'Avaliação registrada. Obrigado!' : '';
+    pontos.hidden = !credito;
+    pontos.textContent = credito ? 'Fidelidade: +' + credito + (credito === 1 ? ' ponto neste pedido.' : ' pontos neste pedido.') : '';
+}
+
+async function enviarAvaliacaoPedido(evento) {
+    evento.preventDefault();
+    const p = pedidoAcompanhado;
+    const form = document.getElementById('formAvaliacaoPedido');
+    const btn = document.getElementById('btnEnviarAvaliacaoPedido');
+    if (!p || form.hidden || btn.disabled || p.status !== 'concluido') return;
+    const aviso = document.getElementById('avisoAvaliacaoPedido');
+    const nota = Number(document.getElementById('notaPedido').value);
+    if (!Number.isInteger(nota) || nota < 1 || nota > 5) return;
+    btn.disabled = true;
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 8000);
+    try {
+        const r = await fetch(ENDPOINTS.avaliar, {
+            method:'POST', cache:'no-store', signal:abort.signal, headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({chaveEnvio:p.chave, nota, comentario:document.getElementById('comentarioPedido').value.trim()})
+        });
+        if (pedidoAcompanhado !== p) return;
+        if (r.status === 404) {
+            exibirParticipacao(p);
+            document.getElementById('infoAcompanhamento').textContent = 'A avaliação não está disponível para este pedido.';
+            return;
+        }
+        if (!r.ok || (await r.json()).avaliado !== true) throw new Error('Avaliação não confirmada.');
+        form.hidden = true;
+        aviso.textContent = 'Avaliação registrada. Obrigado!';
+        form.reset();
+    } catch {
+        if (pedidoAcompanhado === p) aviso.textContent = 'Não foi possível confirmar. Tente novamente.';
+    } finally {
+        clearTimeout(timer);
+        btn.disabled = false;
+    }
+}
+
 async function atualizarAcompanhamento() {
     const p = pedidoAcompanhado;
     const tela = document.getElementById('acompanhamentoPedido');
@@ -950,8 +1004,10 @@ async function atualizarAcompanhamento() {
         p.modoEntrega = data.modoEntrega;
         guardarAcompanhamento(p);
         exibirStatusAcompanhamento();
+        exibirParticipacao(p, data);
         info.textContent = 'Consultado às ' + new Date().toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' }) + '.';
     } catch {
+        if (pedidoAcompanhado === p) exibirParticipacao(p);
         if (pedidoAcompanhado === p) info.textContent = 'Não foi possível atualizar agora. Mostrando o último status conhecido.';
     } finally {
         clearTimeout(timer);
@@ -974,6 +1030,7 @@ function abrirAcompanhamento(pedido) {
     document.getElementById('infoAcompanhamento').textContent = 'Consultando o status...';
     document.getElementById('btnNovoPedido').textContent = state.pedidoRegistrado ? 'Novo pedido' : 'Voltar ao cardápio';
     exibirStatusAcompanhamento();
+    exibirParticipacao(pedido);
     document.getElementById('tituloAcompanhamento').focus({ preventScroll: true });
     window.scrollTo(0, 0);
     void atualizarAcompanhamento();
@@ -1154,6 +1211,7 @@ function atualizarTrocoInfo() {
     }
 }
 
+document.getElementById('formAvaliacaoPedido').addEventListener('submit', enviarAvaliacaoPedido);
 document.getElementById('formPedido').addEventListener('submit', enviarPedido);
 document.getElementById('btnNovoPedido').addEventListener('click', voltarDoAcompanhamento);
 document.getElementById('btnAtualizarAcompanhamento').addEventListener('click', atualizarAcompanhamento);

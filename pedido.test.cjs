@@ -236,3 +236,37 @@ test('memoria local requer opt-in e deduplica rua normalizada sem guardar refere
  assert.notEqual(outro,salvos[0].id);
  assert.equal(ctx.memoriaEnderecoDoPedido({...p,modoEntrega:'retirada'}),null);
 });
+
+test('feedback so aparece quando servidor autoriza; pontos independentes e sem saldo de conta', async () => {
+ const nodes = new Map();
+ const node = id => {
+    if (!nodes.has(id)) nodes.set(id, {hidden:false, disabled:false, textContent:'', value:'', reset(){ this.resetado=true; }});
+    return nodes.get(id);
+ };
+ const chamadas=[];
+ const ctx = vm.createContext({
+    document:{getElementById:node}, ENDPOINTS:{avaliar:'/api/checkout/convidado/avaliar'},
+    pedidoAcompanhado:{status:'concluido',chave:'id-privado'},
+    AbortController,setTimeout,clearTimeout,
+    fetch:async (url,o)=>{chamadas.push([url,JSON.parse(o.body)]);return {ok:true,json:async()=>({avaliado:true})};}
+ });
+ vm.runInContext(grab('function exibirParticipacao', 'async function atualizarAcompanhamento'),ctx);
+ ctx.exibirParticipacao(ctx.pedidoAcompanhado,{podeAvaliar:false,pontosDoPedido:12});
+ assert.equal(node('formAvaliacaoPedido').hidden,true);
+ assert.equal(node('pontosDoPedido').hidden,false);
+ assert.match(node('pontosDoPedido').textContent,/\+12 pontos neste pedido/);
+ ctx.exibirParticipacao(ctx.pedidoAcompanhado,{podeAvaliar:true});
+ assert.equal(node('formAvaliacaoPedido').hidden,false);
+ assert.equal(node('pontosDoPedido').hidden,true);
+ node('notaPedido').value='4';
+ node('comentarioPedido').value=' Muito bom ';
+ await ctx.enviarAvaliacaoPedido({preventDefault(){}});
+ assert.deepEqual(chamadas,[['/api/checkout/convidado/avaliar',{chaveEnvio:'id-privado',nota:4,comentario:'Muito bom'}]]);
+ assert.equal(node('formAvaliacaoPedido').hidden,true);
+ assert.match(node('avisoAvaliacaoPedido').textContent,/Avalia..o registrada/);
+ ctx.exibirParticipacao({status:'em_preparo'},{podeAvaliar:true,pontosDoPedido:12});
+ assert.equal(node('participacaoPedido').hidden,true);
+ ctx.exibirParticipacao(ctx.pedidoAcompanhado,{});
+ assert.equal(node('participacaoPedido').hidden,true);
+ assert.doesNotMatch(fs.readFileSync('feedback.html','utf8'),/name=["']cpf|id=["']cpf/i);
+});

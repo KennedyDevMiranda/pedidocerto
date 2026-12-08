@@ -2112,3 +2112,9 @@ body {
 .endereco-opcao:hover,.endereco-opcao:focus-visible { border-color:var(--accent); }
 .lembrar-endereco { display:flex; align-items:flex-start; gap:8px; margin:14px 0 5px; }
 .endereco-privacidade { color:var(--muted); }
+
+.participacao-pedido { border-top: 1px solid #ddd; margin-top: 1.25rem; padding-top: 1rem; }
+.participacao-pedido[hidden], .participacao-pedido [hidden] { display: none !important; }
+.participacao-pedido form { display:grid; gap:.6rem; }
+.participacao-pedido :is(select,textarea) { width:100%; padding:.65rem; border:1px solid #bbb; border-radius:.55rem; font:inherit; }
+.participacao-pedido .btn { justify-self:start; margin-top:.35rem; }
