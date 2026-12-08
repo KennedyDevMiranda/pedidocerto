@@ -2262,3 +2262,48 @@ body:has(#formPedido:not([hidden]) [data-step="1"].active) .toast.show { bottom:
 .nota-identificacao, .aviso-identificacao { color: var(--muted); font-size: .8rem; }
 .aviso-identificacao { margin: 5px 0 0; }
 .aviso-identificacao:empty { margin: 0; }
+
+/* Endereço de entrega: campos agrupados, sem esconder dados obrigatórios. */
+[data-step="4"] { padding: clamp(12px, 2.8vw, 20px); }
+[data-step="4"] .section-head { margin-bottom: 12px; }
+[data-step="4"] .address-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-bottom: 10px; }
+[data-step="4"] .address-tab {
+    padding: 8px 5px; min-height: 44px; border-radius: 10px; justify-content: center;
+    font-size: .84rem; line-height: 1.2; text-align: center; transform: none;
+}
+[data-step="4"] .address-tab.active { animation: none; }
+[data-step="4"] .address-panel { margin-bottom: 0; }
+[data-step="4"] .address-info-card { align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border-radius: 12px; flex-wrap: wrap; }
+.retirada-info { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+[data-step="4"] .address-info-card strong { margin-bottom: 2px; }
+[data-step="4"] .address-info-card p { line-height: 1.35; }
+[data-step="4"] .address-info-note { margin: 0; flex: 0 0 auto; color: #166534; background: #eaf8ee; padding: 3px 7px; border-radius: 7px; font-size: .75rem; }
+.endereco-form, .endereco-linha { display: grid; gap: 7px; }
+.endereco-linha { align-items: start; }
+.endereco-cep { display: grid; grid-template-columns: minmax(104px, 130px) 1fr; gap: 0 9px; align-items: center; }
+.endereco-cep label { grid-column: 1 / -1; }
+.endereco-linha-rua { grid-template-columns: minmax(0, 1fr) minmax(66px, 92px); }
+.endereco-linha-rua > :is(#ruaStatus, #sugestoesRuas) { grid-column: 1 / -1; }
+.endereco-linha-rua > :is(#ruaStatus, #sugestoesRuas):empty { display: none; }
+#ruaStatus, #cepStatus { font-size: .78rem; line-height: 1.3; color: #485b75; }
+.endereco-form #sugestoesRuas { margin: 0; }
+.endereco-linha-localidade { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 52px; }
+.endereco-form .form-group { min-width: 0; }
+.endereco-form .form-group label { font-size: .84rem; margin-bottom: 3px; }
+.endereco-form .form-group :is(input, textarea) { min-height: 42px; padding: 7px 9px; border-radius: 9px; font-size: 1rem; }
+.endereco-form .form-group textarea { min-height: 60px; }
+.endereco-opcionais { padding: 0 9px; border: 1px solid var(--border); border-radius: 9px; background: #f8fbff; }
+.endereco-opcionais summary { padding: 9px 0; min-height: 38px; cursor: pointer; color: var(--primary); font-weight: 650; font-size: .85rem; }
+.endereco-opcionais summary span { color: var(--muted); font-weight: 400; }
+.endereco-opcionais .form-group { margin-bottom: 8px; }
+[data-step="4"] .enderecos-navegador { padding: 9px; margin-bottom: 9px; border-radius: 10px; }
+[data-step="4"] .enderecos-navegador .btn { padding: 6px 9px; font-size: .8rem; min-height: 36px; }
+[data-step="4"] .lembrar-endereco { align-items: center; margin: 8px 0 1px; min-height: 30px; font-size: .83rem; cursor: pointer; }
+[data-step="4"] .lembrar-endereco input { width: 18px; height: 18px; flex: 0 0 auto; accent-color: var(--accent); }
+[data-step="4"] .endereco-privacidade { display: block; font-size: .75rem; line-height: 1.35; }
+[data-step="4"] .sticky-actions.dual { flex-direction: row; gap: 8px; margin-top: 11px; }
+@media (max-width: 620px) {
+    .wizard-shell:has([data-step="4"].active) { padding: 0; border: 0; background: none; box-shadow: none; }
+    .endereco-linha-localidade { grid-template-columns: minmax(0, 1fr) 52px; }
+    .endereco-bairro { grid-column: 1 / -1; }
+}

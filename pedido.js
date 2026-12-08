@@ -720,7 +720,11 @@ async function buscarCep(cep) {
 
 function selecionarModoEntrega(modo) {
     state.modoEntrega = modo;
-    document.querySelectorAll('.address-tab').forEach(t => t.classList.toggle('active', t.dataset.modo === modo));
+    document.querySelectorAll('.address-tab').forEach(t => {
+        const ativa = t.dataset.modo === modo;
+        t.classList.toggle('active', ativa);
+        t.setAttribute('aria-pressed', String(ativa));
+    });
     document.querySelectorAll('.address-panel').forEach(p => p.classList.add('hidden'));
 
     if (modo === 'retirada') {

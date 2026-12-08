@@ -363,3 +363,13 @@ test('ultimos dados exigem consentimento, ficam editaveis e podem ser apagados o
  assert.equal(ctx.lerIdentificacaoLocal(),null);
  assert.equal(dados.size,0);
 });
+
+test('endereco compacto mantem todos os campos obrigatorios visiveis nos modos corretos',()=>{
+ const html=fs.readFileSync(require('node:path').join(__dirname,'pedido.html'),'utf8');
+ const endereco=html.split('data-step="4"')[1].split('data-step="5"')[0];
+ const [principal,opcional]=endereco.split('<details class="endereco-opcionais">');
+ for(const id of ['cep','numero','logradouro','bairro','cidade','uf','enderecoLojaTexto','panelRetirada','panelNovo','sugestoesRuas','enderecosDesteNavegador']) assert.ok(principal.includes('id="'+id+'"'),id);
+ assert.match(opcional,/id="complemento"[\s\S]*id="referencia"[\s\S]*<\/details>/);
+ assert.match(endereco,/id="tabRetirada" aria-controls="panelRetirada" aria-pressed="false"/);
+ assert.match(endereco,/id="tabNovo" aria-controls="panelNovo" aria-pressed="false"/);
+});

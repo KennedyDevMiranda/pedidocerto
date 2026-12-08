@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
-    <link rel="stylesheet" href="pedido.css?v=identificacao-local-1" />
+    <link rel="stylesheet" href="pedido.css?v=endereco-compacto-1" />
 </head>
 <body>
     <main class="app-shell">
@@ -136,91 +136,82 @@
                 <section class="step-card" data-step="4">
                     <div class="section-head">
                         <h2>Endereço de entrega</h2>
-                        <p>Escolha como deseja receber seu pedido.</p>
                     </div>
 
-                    <!-- Abas de modo de entrega -->
-                    <div class="address-tabs" id="addressTabs">
-                                                <button type="button" class="address-tab" data-modo="retirada" id="tabRetirada">
-                            <span class="address-tab-icon">🏪</span>
-                            <span>Retirar no Local</span>
-                        </button>
-                        <button type="button" class="address-tab" data-modo="novo" id="tabNovo">
-                            <span class="address-tab-icon">📝</span>
-                            <span>Receber por entrega</span>
-                        </button>
+                    <div class="address-tabs" id="addressTabs" role="group" aria-label="Como receber o pedido">
+                        <button type="button" class="address-tab" data-modo="retirada" id="tabRetirada" aria-controls="panelRetirada" aria-pressed="false">Retirar no local</button>
+                        <button type="button" class="address-tab" data-modo="novo" id="tabNovo" aria-controls="panelNovo" aria-pressed="false">Receber entrega</button>
                     </div>
 
-                    <!-- Painel: Endereço cadastrado -->
-                                        <div class="address-panel hidden" id="panelRetirada">
+                    <div class="address-panel hidden" id="panelRetirada">
                         <div class="address-info-card">
-                            <div class="address-info-icon">🏪</div>
-                            <div>
-                                <strong>Retirar no estabelecimento</strong>
-                                <p id="enderecoLojaTexto" style="opacity:0;transition:opacity .3s">&nbsp;</p>
+                            <div class="retirada-info">
+                                <strong>Endereço da loja</strong>
+                                <p id="enderecoLojaTexto">Consultando endereço…</p>
                             </div>
+                            <span class="address-info-note">Sem taxa</span>
                         </div>
-                        <p class="address-info-note">⚠️ Sem taxa de entrega nesta opção.</p>
                     </div>
 
-                    <!-- Painel: Novo endereço -->
                     <div class="address-panel hidden" id="panelNovo">
                         <section id="enderecosDesteNavegador" class="enderecos-navegador" aria-label="Endereços deste navegador" hidden>
                             <strong>Usar um endereço anterior</strong>
                             <div id="listaEnderecosDesteNavegador" class="lista-sugestoes-endereco"></div>
-                            <button type="button" id="btnApagarEnderecos" class="btn btn-secondary">Apagar endereços deste navegador</button>
+                            <button type="button" id="btnApagarEnderecos" class="btn btn-secondary">Apagar endereços salvos</button>
                         </section>
-                        <div class="form-grid">
-                            <div class="row two">
+
+                        <div class="endereco-form">
+                            <div class="form-group endereco-cep">
+                                <label for="cep">CEP</label>
+                                <input type="text" id="cep" maxlength="9" placeholder="00000-000" inputmode="numeric" autocomplete="postal-code" aria-describedby="cepStatus" />
+                                <small id="cepStatus" aria-live="polite">Preencha o CEP para buscar o endereço.</small>
+                            </div>
+
+                            <div class="endereco-linha endereco-linha-rua">
                                 <div class="form-group">
-                                    <label for="cep">CEP</label>
-                                    <input type="text" id="cep" maxlength="9" placeholder="00000-000" inputmode="numeric" />
-                                    <small id="cepStatus">Digite o CEP para preencher automaticamente.</small>
+                                    <label for="logradouro">Rua ou avenida</label>
+                                    <input type="text" id="logradouro" maxlength="120" autocomplete="address-line1" aria-describedby="ruaStatus" />
                                 </div>
                                 <div class="form-group">
                                     <label for="numero">Número</label>
-                                    <input type="text" id="numero" maxlength="10" placeholder="Ex.: 123" />
+                                    <input type="text" id="numero" maxlength="10" />
                                 </div>
-                            </div>
-
-                            <div class="form-group">
-                                <label for="logradouro">Logradouro</label>
-                                <input type="text" id="logradouro" maxlength="120" placeholder="Rua, avenida, travessa..." aria-describedby="ruaStatus" />
                                 <small id="ruaStatus" aria-live="polite"></small>
                                 <div id="sugestoesRuas" class="lista-sugestoes-endereco" aria-label="Sugestões de ruas"></div>
                             </div>
 
-                            <div class="row two">
-                                <div class="form-group">
+                            <div class="endereco-linha endereco-linha-localidade">
+                                <div class="form-group endereco-bairro">
                                     <label for="bairro">Bairro</label>
-                                    <input type="text" id="bairro" placeholder="Bairro" />
+                                    <input type="text" id="bairro" />
                                 </div>
                                 <div class="form-group">
                                     <label for="cidade">Cidade</label>
-                                    <input type="text" id="cidade" placeholder="Cidade" />
+                                    <input type="text" id="cidade" autocomplete="address-level2" />
                                 </div>
-                            </div>
-
-                            <div class="row two">
                                 <div class="form-group">
                                     <label for="uf">UF</label>
-                                    <input type="text" id="uf" maxlength="2" placeholder="UF" />
-                                </div>
-                                <div class="form-group">
-                                    <label for="complemento">Complemento</label>
-                                    <input type="text" id="complemento" placeholder="Apto, bloco... (opcional)" />
+                                    <input type="text" id="uf" maxlength="2" autocomplete="address-level1" autocapitalize="characters" />
                                 </div>
                             </div>
 
-                            <div class="form-group">
-                                <label for="referencia">Referência</label>
-                                <textarea id="referencia" placeholder="Ponto de referência ou observação sobre a entrega..."></textarea>
-                            </div>
+                            <details class="endereco-opcionais">
+                                <summary>Complemento e referência <span>(opcional)</span></summary>
+                                <div class="form-group">
+                                    <label for="complemento">Complemento</label>
+                                    <input type="text" id="complemento" placeholder="Apto, bloco…" autocomplete="address-line2" />
+                                </div>
+                                <div class="form-group">
+                                    <label for="referencia">Ponto de referência</label>
+                                    <textarea id="referencia" rows="2" placeholder="Ex.: portão azul, ao lado da farmácia"></textarea>
+                                </div>
+                            </details>
                         </div>
-                        <label class="lembrar-endereco"><input type="checkbox" id="lembrarEndereco" />
-                            Guardar este endereço neste navegador para o próximo pedido
+
+                        <label class="lembrar-endereco"><input type="checkbox" id="lembrarEndereco" aria-describedby="privacidadeEndereco" />
+                            <span>Guardar endereço neste navegador</span>
                         </label>
-                        <small class="endereco-privacidade">Use apenas no seu dispositivo. A busca de CEP e ruas usa o ViaCEP.</small>
+                        <small class="endereco-privacidade" id="privacidadeEndereco">Só no seu dispositivo. A busca de endereço usa o ViaCEP.</small>
                     </div>
 
                     <div class="sticky-actions dual">
@@ -393,6 +384,6 @@
     </div>
 
     <script src="config.js"></script>
-    <script src="pedido.js?v=identificacao-local-1"></script>
+    <script src="pedido.js?v=endereco-compacto-1"></script>
 </body>
 </html>
