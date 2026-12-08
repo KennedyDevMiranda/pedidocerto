@@ -118,7 +118,6 @@ function resetarPedido() {
 /* ---------- Referências DOM ---------- */
 
 const steps = Array.from(document.querySelectorAll('.step-card'));
-const progressSteps = Array.from(document.querySelectorAll('.progress-step'));
 const listaProdutos = document.getElementById('listaProdutos');
 const produtoBusca = document.getElementById('produtoBusca');
 const itensPedido = document.getElementById('itensPedido');
@@ -502,11 +501,6 @@ function capturarCliente() {
 function irParaEtapa(step) {
     state.step = step;
     steps.forEach(c => c.classList.toggle('active', Number(c.dataset.step) === step));
-    progressSteps.forEach(p => {
-        const n = Number(p.dataset.step);
-        p.classList.toggle('active', n === step);
-        p.classList.toggle('done', n < step);
-    });
     if (step === 4) selecionarModoEntrega(state.modoEntrega);
     if (step === 5) atualizarTotalPagamento();
     if (step === 6) preencherRevisao();

@@ -101,3 +101,23 @@ test('pausa bloqueia cartao, aumento e continuar sem limpar o carrinho', async()
  h.ctx.apiStatus={aberta:true,checkoutConvidado:true}; await h.check();
  assert.equal(h.card.disabled,false); await h.qty(7,1); assert.equal(h.ctx.state.carrinho[0].quantidade,2);
 });
+
+test('sem a faixa, as seis etapas e a navegacao continuam funcionando',()=>{
+ const html=fs.readFileSync(require('node:path').join(__dirname,'pedido.html'),'utf8');
+ assert.doesNotMatch(html,/wizard-progress|progress-step/);
+ const steps=[...html.matchAll(/class="step-card(?: active)?" data-step="(\d)"/g)].map(m=>({
+  dataset:{step:m[1]}, classList:{toggle(_,active){this.active=active;}}
+ }));
+ assert.deepEqual(steps.map(x=>Number(x.dataset.step)),[1,2,3,4,5,6]);
+ const chamadas=[];
+ const ctx=vm.createContext({state:{},steps,selecionarModoEntrega:()=>chamadas.push(4),
+  atualizarTotalPagamento:()=>chamadas.push(5),preencherRevisao:()=>chamadas.push(6),
+  window:{scrollTo:()=>{}}});
+ vm.runInContext(grab('function irParaEtapa(step)', 'function validarEtapaAtual()'),ctx);
+ for(const etapa of [1,2,3,4,5,6,5,1]){
+  ctx.irParaEtapa(etapa);
+  assert.equal(ctx.state.step,etapa);
+  assert.deepEqual(steps.filter(x=>x.classList.active).map(x=>Number(x.dataset.step)),[etapa]);
+ }
+ assert.deepEqual(chamadas,[4,5,6,5]);
+});

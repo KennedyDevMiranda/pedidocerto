@@ -220,35 +220,6 @@ body {
     backdrop-filter: blur(10px);
 }
 
-.wizard-progress {
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 10px;
-    margin-bottom: 18px;
-}
-
-.progress-step {
-    text-align: center;
-    padding: 12px 8px;
-    border-radius: 14px;
-    background: #eaf1fb;
-    color: var(--muted);
-    font-size: .82rem;
-    font-weight: 700;
-    border: 1px solid transparent;
-}
-
-.progress-step.active {
-    background: linear-gradient(135deg, var(--primary), var(--primary-2));
-    color: #fff;
-}
-
-.progress-step.done {
-    background: #e9f8ef;
-    color: var(--success);
-    border-color: rgba(21, 128, 61, 0.18);
-}
-
 /* ---- Step Cards ---- */
 
 .step-card {
@@ -947,7 +918,6 @@ body {
 /* ---- Responsive ---- */
 
 @media (max-width: 768px) {
-    .wizard-progress,
     .summary-box,
     .payment-grid,
     .review-grid,
@@ -1838,20 +1808,6 @@ body {
 .step-card.active {
     display: block;
     animation: scaleIn .35s ease-out both;
-}
-
-/* ── Progress step ── */
-
-.progress-step {
-    transition: all .35s ease;
-}
-
-.progress-step.active {
-    animation: pulse .4s ease-out;
-}
-
-.progress-step.done {
-    animation: scaleIn .3s ease-out both;
 }
 
 /* ── Cards de produto ── */
