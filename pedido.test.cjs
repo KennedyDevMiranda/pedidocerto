@@ -11,7 +11,7 @@ function harness(){
  lerCache:k=>ctx.fixtureCache[k],salvarCache:()=>{},
  CACHE_KEYS:{status:'status',produtos:'produtos'},ENDPOINTS:{criarPedido:'/pedidos'},
  carregarProdutos:()=>{calls.products++},carregarCategorias:()=>{calls.categories++},renderProdutos:()=>{},
- abrirAcompanhamento:p=>{ctx.acompanhado=p;},
+ abrirAcompanhamento:p=>{ctx.acompanhado=p;},memoriaEnderecoDoPedido:()=>null,lembrarEnderecoAposPedido:()=>{},
  montarPayload:()=>({...ctx.payload}),formatCurrency:String,preencherRevisao:()=>{},showToast:()=>{},renderCarrinho:()=>{},
  fetch:async (url,opts)=>{
   if(url.endsWith('/api/status')){
@@ -213,4 +213,26 @@ test('acompanhamento atualiza, mantém último estado se cair e não coloca a ch
  assert.equal(node('linhaAcompanhamento').hidden,true);
  assert.equal(node('statusAcompanhamento').textContent,'Cancelado');
  assert.equal(timers.some(x=>x.ms===15000),false);
+});
+
+test('memoria local requer opt-in e deduplica rua normalizada sem guardar referencia',async()=>{
+ const kv=new Map(),nodes={lembrarEndereco:{checked:false}};
+ const ctx=vm.createContext({
+  document:{getElementById:id=>nodes[id]},state:{endereco:{logradouro:'R. das Flores',numero:'12',bairro:'Centro',cidade:'Cidade',uf:'ES',cep:'12345-000',complemento:'Apto 3',referencia:'privado'}},
+  onlyDigits:x=>String(x??'').replace(/\D/g,''),crypto:require('node:crypto').webcrypto,TextEncoder,
+  localStorage:{getItem:k=>kv.get(k),setItem:(k,v)=>kv.set(k,v),removeItem:k=>kv.delete(k)}
+ });
+ vm.runInContext(grab('const ENDERECOS_LOCAIS', 'function usarEnderecoSalvo'),ctx);
+ const p={nome:'Pessoa Teste',telefone:'+55 (27) 90000-0000',modoEntrega:'novo'};
+ assert.equal(ctx.memoriaEnderecoDoPedido(p),null);
+ nodes.lembrarEndereco.checked=true;
+ await ctx.lembrarEnderecoAposPedido(ctx.memoriaEnderecoDoPedido(p));
+ ctx.state.endereco.logradouro='Rua das Flóres';
+ await ctx.lembrarEnderecoAposPedido(ctx.memoriaEnderecoDoPedido({...p,telefone:'27900000000'}));
+ const salvos=JSON.parse([...kv.values()][0]);
+ assert.equal(salvos.length,1);assert.equal(salvos[0].enderecos.length,1);
+ assert.doesNotMatch([...kv.values()][0],/privado|Pessoa Teste|27900000000/);
+ const outro=await ctx.chaveEnderecoLocal(ctx.identidadeEndereco({...p,nome:'Outra Pessoa'}));
+ assert.notEqual(outro,salvos[0].id);
+ assert.equal(ctx.memoriaEnderecoDoPedido({...p,modoEntrega:'retirada'}),null);
 });

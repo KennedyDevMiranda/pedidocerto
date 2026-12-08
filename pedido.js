@@ -95,6 +95,8 @@ function resetarPedido() {
     state.modoEntrega = 'retirada';
     state.tentativa = null;
     state.cliente = { nome: '', telefone: '' };
+    registrarTrocaDeIdentidade(state.cliente);
+    document.getElementById('lembrarEndereco').checked = false;
     document.querySelectorAll('[data-prev]').forEach(b => b.disabled = false);
     state.endereco = { cep: '', logradouro: '', numero: '', bairro: '', cidade: '', uf: '', complemento: '', referencia: '' };
     state.formaPagamento = 0;
@@ -444,44 +446,251 @@ function renderCarrinho() {
    ENDEREÇO — concatena campos em string única para EnderecoEntrega
    =================================================================== */
 
-async function buscarCep(cep) {
-    const digits = cep.replace(/\D/g, '');
-    if (digits.length !== 8) return;
 
-    const statusEl = document.getElementById('cepStatus');
-    if (statusEl) {
-        statusEl.textContent = 'Buscando endereço...';
-        statusEl.style.color = 'var(--muted)';
+const ENDERECOS_LOCAIS = 'mc_enderecos_checkout_v1';
+const VALIDADE_ENDERECO_MS = 90 * 24 * 60 * 60 * 1000;
+const CAMPOS_ENDERECO_SALVO = ['cep','logradouro','numero','bairro','cidade','uf','complemento'];
+let leituraEnderecos = 0;
+let identidadeEmUso = '';
+
+function textoEnderecoNormal(valor) {
+    return String(valor ?? '').normalize('NFD').replace(/\p{M}/gu, '').toUpperCase()
+        .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+function identidadeEndereco(cliente) {
+    const nome = textoEnderecoNormal(cliente?.nome);
+    const telefone = onlyDigits(cliente?.telefone).replace(/^55(?=\d{10,11}$)/,'');
+    return nome && /^[1-9][1-9](?:9\d{8}|[2-5]\d{7})$/.test(telefone) ? nome + '|' + telefone : '';
+}
+
+async function chaveEnderecoLocal(identidade) {
+    if (!identidade || !globalThis.crypto?.subtle) return null;
+    const dados = new TextEncoder().encode('Menu Central checkout|'+identidade);
+    return [...new Uint8Array(await crypto.subtle.digest('SHA-256',dados))]
+        .map(n=>n.toString(16).padStart(2,'0')).join('');
+}
+
+function registrarTrocaDeIdentidade(cliente) {
+    const nova=identidadeEndereco(cliente);
+    if (identidadeEmUso && identidadeEmUso !== nova) {
+        for (const id of [...CAMPOS_ENDERECO_SALVO,'referencia']) document.getElementById(id).value='';
+        document.getElementById('lembrarEndereco').checked=false;
+        limparSugestoesDeRua();
+        leituraEnderecos++;
     }
+    identidadeEmUso=nova;
+}
 
+function limparEnderecoLocal(a) {
+    if (!a || typeof a !== 'object') return null;
+    const e=Object.fromEntries(CAMPOS_ENDERECO_SALVO.map(c=>[c, typeof a[c]==='string' ? a[c].trim().slice(0,120) : '']));
+    if (!/^\d{5}-?\d{3}$/.test(e.cep) || !/^[A-Z]{2}$/.test(e.uf) ||
+        !e.logradouro || !e.numero || !e.bairro || !e.cidade) return null;
+    return e;
+}
+
+function chaveDaRuaSalva(e) {
+    const abreviacoes={R:'RUA',AV:'AVENIDA',TV:'TRAVESSA',TRAV:'TRAVESSA',ROD:'RODOVIA',EST:'ESTRADA',PCA:'PRACA'};
+    const via=textoEnderecoNormal(e.logradouro).replace(/^\S+/,p=>abreviacoes[p]??p);
+    return [via,e.numero,e.complemento,e.bairro,e.cidade,e.uf].map(textoEnderecoNormal).join('|');
+}
+
+function lerPerfisEnderecos() {
     try {
-        const resp = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
-        const data = await resp.json();
+        const lista=JSON.parse(localStorage.getItem(ENDERECOS_LOCAIS) || '[]');
+        return Array.isArray(lista) ? lista.slice(0,6).filter(p=>p && /^[0-9a-f]{64}$/.test(p.id) && Array.isArray(p.enderecos))
+            .map(p=>({ id:p.id, enderecos:p.enderecos.slice(0,5)
+                .filter(e=>e && Number.isFinite(e.em) && Date.now()-e.em<VALIDADE_ENDERECO_MS && Date.now()>=e.em && limparEnderecoLocal(e.dados)) }))
+            .filter(p=>p.enderecos.length) : [];
+    } catch { return []; }
+}
 
-        if (data.erro) {
-            if (statusEl) {
-                statusEl.textContent = 'CEP não encontrado.';
-                statusEl.style.color = 'var(--danger)';
-            }
-            return;
-        }
+function guardarPerfisEnderecos(perfis) {
+    try {
+        if (perfis.length) localStorage.setItem(ENDERECOS_LOCAIS,JSON.stringify(perfis.slice(0,6)));
+        else localStorage.removeItem(ENDERECOS_LOCAIS);
+    } catch {}
+}
 
-        if (data.logradouro) document.getElementById('logradouro').value = data.logradouro;
-        if (data.bairro) document.getElementById('bairro').value = data.bairro;
-        if (data.localidade) document.getElementById('cidade').value = data.localidade;
-        if (data.uf) document.getElementById('uf').value = data.uf;
+function memoriaEnderecoDoPedido(payload) {
+    if (payload.modoEntrega!=='novo' || !document.getElementById('lembrarEndereco')?.checked) return null;
+    const endereco=limparEnderecoLocal(state.endereco);
+    const identidade=identidadeEndereco(payload);
+    return endereco && identidade ? { endereco, identidade } : null;
+}
 
-        if (statusEl) {
-            statusEl.innerHTML = `<span style="color:var(--success)">✓ ${data.localidade}/${data.uf}</span>`;
-        }
+async function lembrarEnderecoAposPedido(memoria) {
+    if (!memoria) return;
+    try {
+        const id=await chaveEnderecoLocal(memoria.identidade);
+        if (!id) return;
+        const perfis=lerPerfisEnderecos();
+        const perfil=perfis.find(p=>p.id===id);
+        const chave=chaveDaRuaSalva(memoria.endereco);
+        const enderecos=[{ dados:memoria.endereco,em:Date.now() },
+            ...(perfil?.enderecos??[]).filter(e=>chaveDaRuaSalva(e.dados)!==chave)].slice(0,5);
+        guardarPerfisEnderecos([{id,enderecos},...perfis.filter(p=>p.id!==id)]);
+    } catch {}
+}
 
-        document.getElementById('numero').focus();
-    } catch {
-        if (statusEl) {
-            statusEl.textContent = 'Erro ao buscar CEP. Preencha manualmente.';
-            statusEl.style.color = 'var(--warning)';
-        }
+function usarEnderecoSalvo(e) {
+    limparSugestoesDeRua();
+    for (const c of CAMPOS_ENDERECO_SALVO) document.getElementById(c).value=e[c];
+    document.getElementById('referencia').value='';
+    document.getElementById('cepStatus').textContent='Confira o endereço escolhido antes de continuar.';
+    capturarEndereco();
+    atualizarTaxaEntrega();
+}
+
+async function mostrarEnderecosSalvos() {
+    const painel=document.getElementById('enderecosDesteNavegador');
+    const lista=document.getElementById('listaEnderecosDesteNavegador');
+    const consulta=++leituraEnderecos;
+    painel.hidden=true;
+    lista.replaceChildren();
+    const id=await chaveEnderecoLocal(identidadeEndereco(state.cliente)).catch(()=>null);
+    if (!id || consulta!==leituraEnderecos || state.modoEntrega!=='novo') return;
+    const perfil=lerPerfisEnderecos().find(p=>p.id===id);
+    if (!perfil?.enderecos.length) return;
+    for (const item of perfil.enderecos) {
+        const e=limparEnderecoLocal(item.dados);
+        if (!e) continue;
+        const b=document.createElement('button');
+        b.type='button'; b.className='endereco-opcao';
+        b.textContent=[e.logradouro+' nº '+e.numero,e.complemento,e.bairro,e.cidade+'/'+e.uf].filter(Boolean).join(' · ');
+        b.addEventListener('click',()=>usarEnderecoSalvo(e));
+        lista.append(b);
     }
+    painel.hidden=!lista.childElementCount;
+}
+
+async function apagarEnderecosDesteNavegador() {
+    const id=await chaveEnderecoLocal(identidadeEndereco(state.cliente)).catch(()=>null);
+    if (!id) return;
+    guardarPerfisEnderecos(lerPerfisEnderecos().filter(p=>p.id!==id));
+    document.getElementById('lembrarEndereco').checked=false;
+    await mostrarEnderecosSalvos();
+}
+
+let buscaRuaTimer;
+let buscaRuaAbort;
+let buscaCepAbort;
+const cacheRuas = new Map();
+function limparSugestoesDeRua() {
+    clearTimeout(buscaRuaTimer);
+    buscaRuaAbort?.abort();
+    buscaCepAbort?.abort();
+    document.getElementById('sugestoesRuas').replaceChildren();
+    document.getElementById('ruaStatus').textContent='';
+}
+
+function cidadeUnicaDaEntrega() {
+    const locais = new Map();
+    for (const z of state.zonasEntrega ?? []) {
+        if (typeof z?.cidade !== 'string' || typeof z?.uf !== 'string') continue;
+        locais.set(textoEnderecoNormal(z.cidade)+'|'+textoEnderecoNormal(z.uf),z);
+    }
+    return locais.size===1 ? locais.values().next().value : null;
+}
+
+function sugerirCidadePadrao() {
+    const local=cidadeUnicaDaEntrega();
+    if (!local) return;
+    const cid=document.getElementById('cidade'), uf=document.getElementById('uf');
+    if (!cid.value && !uf.value) { cid.value=local.cidade; uf.value=local.uf; }
+}
+
+function aplicarRuaViaCep(d, aplicarCep = false) {
+    if (!d || d.erro || typeof d.localidade !== 'string' || !/^[A-Z]{2}$/.test(d.uf || '')) return false;
+    for (const [id,chave] of [['logradouro','logradouro'],['bairro','bairro'],['cidade','localidade'],['uf','uf']])
+        if (typeof d[chave]==='string' && (aplicarCep || d[chave].trim())) document.getElementById(id).value=d[chave].slice(0,120);
+    if (aplicarCep && /^\d{5}-\d{3}$/.test(d.cep ?? '')) document.getElementById('cep').value=d.cep;
+    return true;
+}
+
+function agendarBuscaRuas() {
+    limparSugestoesDeRua();
+    if (state.modoEntrega!=='novo') return;
+    const rua=document.getElementById('logradouro').value.trim();
+    const cidade=document.getElementById('cidade').value.trim();
+    const uf=document.getElementById('uf').value.trim().toUpperCase();
+    const info=document.getElementById('ruaStatus');
+    if (rua.length<4) return;
+    if (!/^[A-Z]{2}$/.test(uf) || cidade.length<3) {
+        info.textContent='Informe a cidade e a UF para ver sugestões de ruas.';
+        return;
+    }
+    if (!/^[\p{L}\p{N} .'-]{4,90}$/u.test(rua) || !/^[\p{L} .'-]{3,80}$/u.test(cidade)) return;
+    buscaRuaTimer=setTimeout(()=>buscarRuas(rua,cidade,uf),600);
+}
+
+async function buscarRuas(rua,cidade,uf) {
+    const info=document.getElementById('ruaStatus'), lista=document.getElementById('sugestoesRuas');
+    const ctrl=new AbortController(); buscaRuaAbort=ctrl;
+    const timeout=setTimeout(()=>ctrl.abort(),5500);
+    const uri='https://viacep.com.br/ws/'+uf+'/'+encodeURIComponent(cidade)+'/'+encodeURIComponent(rua)+'/json/';
+    info.textContent='Buscando sugestões de ruas...';
+    try {
+        let dados=cacheRuas.get(uri);
+        if (!dados) {
+            const r=await fetch(uri,{signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+            if (!r.ok) throw new Error('Busca indisponível.');
+            const json=await r.json();
+            if (!Array.isArray(json)) throw new Error('Resposta inválida.');
+            dados=json.slice(0,25);
+            if (cacheRuas.size>=40) cacheRuas.clear();
+            cacheRuas.set(uri,dados);
+        }
+        if (ctrl.signal.aborted || buscaRuaAbort!==ctrl || state.modoEntrega!=='novo') return;
+        const ceps=new Set();
+        for (const item of dados) {
+            if (!item || typeof item.logradouro!=='string' || !item.logradouro.trim() ||
+                typeof item.localidade!=='string' || textoEnderecoNormal(item.localidade)!==textoEnderecoNormal(cidade) ||
+                item.uf!==uf || !/^\d{5}-\d{3}$/.test(item.cep || '') || ceps.has(item.cep)) continue;
+            ceps.add(item.cep);
+            const b=document.createElement('button'); b.type='button'; b.className='endereco-opcao';
+            b.textContent=[item.logradouro,typeof item.bairro==='string'?item.bairro:'',item.cep].filter(Boolean).join(' · ');
+            b.addEventListener('click',()=>{
+                limparSugestoesDeRua();
+                if (aplicarRuaViaCep(item,true)) {
+                    document.getElementById('cepStatus').textContent='Rua selecionada. Confira o número e o bairro.';
+                    document.getElementById('numero').focus();
+                }
+            });
+            lista.append(b);
+            if (ceps.size===6) break;
+        }
+        info.textContent=ceps.size?'Selecione uma rua para preencher o endereço.':'Não encontrei sugestões. Você pode preencher manualmente.';
+    } catch {
+        if (buscaRuaAbort===ctrl && !ctrl.signal.aborted)
+            info.textContent='Sugestões indisponíveis. Você pode preencher manualmente.';
+    } finally {
+        clearTimeout(timeout);
+        if (buscaRuaAbort===ctrl && info.textContent==='Buscando sugestões de ruas...') info.textContent='';
+    }
+}
+async function buscarCep(cep) {
+    const digits=onlyDigits(cep);
+    if (digits.length!==8) return;
+    limparSugestoesDeRua();
+    const ctrl=new AbortController(); buscaCepAbort=ctrl;
+    const tempo=setTimeout(()=>ctrl.abort(),5500);
+    const status=document.getElementById('cepStatus');
+    status.textContent='Buscando endereço...';
+    try {
+        const resp=await fetch(`https://viacep.com.br/ws/${digits}/json/`,
+            {signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+        if (!resp.ok) throw new Error();
+        const d=await resp.json();
+        if (ctrl.signal.aborted || buscaCepAbort!==ctrl || onlyDigits(document.getElementById('cep').value)!==digits) return;
+        if (aplicarRuaViaCep(d)) {
+            status.textContent=d.logradouro ? 'CEP localizado. Confira o número.' : 'CEP localizado. Digite o nome da rua.';
+            document.getElementById(d.logradouro?'numero':'logradouro').focus();
+        } else status.textContent='CEP não encontrado. Confira ou preencha manualmente.';
+    } catch {
+        if (buscaCepAbort===ctrl) status.textContent='Não consegui consultar o CEP. Preencha manualmente.';
+    } finally { clearTimeout(tempo); }
 }
 
 function selecionarModoEntrega(modo) {
@@ -490,9 +699,12 @@ function selecionarModoEntrega(modo) {
     document.querySelectorAll('.address-panel').forEach(p => p.classList.add('hidden'));
 
     if (modo === 'retirada') {
+        limparSugestoesDeRua();
         document.getElementById('panelRetirada').classList.remove('hidden');
     } else {
         document.getElementById('panelNovo').classList.remove('hidden');
+        sugerirCidadePadrao();
+        void mostrarEnderecosSalvos();
     }
 }
 
@@ -533,6 +745,7 @@ function montarEnderecoString(somenteLinha = false) {
 function capturarCliente() {
     state.cliente.nome = document.getElementById('nomeCliente').value.trim();
     state.cliente.telefone = document.getElementById('telefoneCliente').value.trim();
+    registrarTrocaDeIdentidade(state.cliente);
 }
 
 /* ===================================================================
@@ -818,6 +1031,7 @@ async function enviarPedido(e) {
             }
             state.tentativa = { conteudo, chave: crypto.randomUUID(), incerta: false };
         }
+        const memoriaEndereco = memoriaEnderecoDoPedido(payload);
         state.tentativa.incerta = true;
         const resp = await fetch(ENDPOINTS.criarPedido, {
             method: 'POST',
@@ -828,6 +1042,7 @@ async function enviarPedido(e) {
 
         if (resp.ok && data?.numeroPedido && typeof data.valorTotal === 'number') {
             state.pedidoRegistrado = true;
+            void lembrarEnderecoAposPedido(memoriaEndereco);
             abrirAcompanhamento({ chave: state.tentativa.chave, numero: data.numeroPedido,
                 total: data.valorTotal, modoEntrega: payload.modoEntrega === 'retirada' ? 'retirada' : 'entrega', status: 'recebido' });
             document.querySelectorAll('[data-prev]').forEach(b => b.disabled = true);
@@ -871,7 +1086,11 @@ document.querySelectorAll('[data-prev]').forEach(btn => {
     btn.addEventListener('click', () => irParaEtapa(state.step - 1));
 });
 
+['logradouro','cidade','uf'].forEach(id=>document.getElementById(id).addEventListener('input',agendarBuscaRuas));
+document.getElementById('btnApagarEnderecos').addEventListener('click',apagarEnderecosDesteNavegador);
+
 document.getElementById('cep').addEventListener('input', (e) => {
+    buscaCepAbort?.abort();
     const d = onlyDigits(e.target.value).slice(0, 8);
     e.target.value = d.replace(/(\d{5})(\d)/, '$1-$2');
     if (d.length === 8) buscarCep(d);

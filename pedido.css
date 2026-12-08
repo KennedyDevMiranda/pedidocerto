@@ -2103,3 +2103,12 @@ body {
 .acompanhamento-acoes { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
 
 .acompanhamento-link { cursor: pointer; font: inherit; }
+
+/* Sugestões de endereço e endereços lembrados neste navegador */
+.enderecos-navegador { border:1px solid var(--border); border-radius:14px; padding:12px; margin:0 0 14px; }
+.lista-sugestoes-endereco { display:grid; gap:6px; }
+.lista-sugestoes-endereco:not(:empty) { margin:8px 0; }
+.endereco-opcao { text-align:left; overflow-wrap:anywhere; background:var(--card,#fff); color:var(--text,#222); border:1px solid var(--border); border-radius:10px; padding:9px 12px; font:inherit; cursor:pointer; }
+.endereco-opcao:hover,.endereco-opcao:focus-visible { border-color:var(--accent); }
+.lembrar-endereco { display:flex; align-items:flex-start; gap:8px; margin:14px 0 5px; }
+.endereco-privacidade { color:var(--muted); }

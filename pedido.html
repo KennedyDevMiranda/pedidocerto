@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
-    <link rel="stylesheet" href="pedido.css?v=acompanhamento-1" />
+    <link rel="stylesheet" href="pedido.css?v=enderecos-1" />
 </head>
 <body>
     <main class="app-shell">
@@ -158,6 +158,11 @@
 
                     <!-- Painel: Novo endereço -->
                     <div class="address-panel hidden" id="panelNovo">
+                        <section id="enderecosDesteNavegador" class="enderecos-navegador" aria-label="Endereços deste navegador" hidden>
+                            <strong>Usar um endereço anterior</strong>
+                            <div id="listaEnderecosDesteNavegador" class="lista-sugestoes-endereco"></div>
+                            <button type="button" id="btnApagarEnderecos" class="btn btn-secondary">Apagar endereços deste navegador</button>
+                        </section>
                         <div class="form-grid">
                             <div class="row two">
                                 <div class="form-group">
@@ -173,7 +178,9 @@
 
                             <div class="form-group">
                                 <label for="logradouro">Logradouro</label>
-                                <input type="text" id="logradouro" placeholder="Rua, avenida, travessa..." />
+                                <input type="text" id="logradouro" maxlength="120" placeholder="Rua, avenida, travessa..." aria-describedby="ruaStatus" />
+                                <small id="ruaStatus" aria-live="polite"></small>
+                                <div id="sugestoesRuas" class="lista-sugestoes-endereco" aria-label="Sugestões de ruas"></div>
                             </div>
 
                             <div class="row two">
@@ -203,6 +210,10 @@
                                 <textarea id="referencia" placeholder="Ponto de referência ou observação sobre a entrega..."></textarea>
                             </div>
                         </div>
+                        <label class="lembrar-endereco"><input type="checkbox" id="lembrarEndereco" />
+                            Guardar este endereço neste navegador para o próximo pedido
+                        </label>
+                        <small class="endereco-privacidade">Use apenas no seu dispositivo. A busca de CEP e ruas usa o ViaCEP.</small>
                     </div>
 
                     <div class="sticky-actions dual">
@@ -334,6 +345,6 @@
     </div>
 
     <script src="config.js"></script>
-    <script src="pedido.js?v=acompanhamento-1"></script>
+    <script src="pedido.js?v=enderecos-1"></script>
 </body>
 </html>
