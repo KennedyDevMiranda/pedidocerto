@@ -101,6 +101,8 @@ function resetarPedido() {
     state.cliente = { nome: '', telefone: '' };
     registrarTrocaDeIdentidade(state.cliente);
     document.getElementById('lembrarEndereco').checked = false;
+    document.getElementById('lembrarIdentificacao').checked = false;
+    document.getElementById('avisoIdentificacaoLocal').textContent = '';
     document.querySelectorAll('[data-prev]').forEach(b => b.disabled = false);
     state.endereco = { cep: '', logradouro: '', numero: '', bairro: '', cidade: '', uf: '', complemento: '', referencia: '' };
     state.formaPagamento = 0;
@@ -765,6 +767,73 @@ function montarEnderecoString(somenteLinha = false) {
     return partes.join(', ');
 }
 
+const IDENTIFICACAO_LOCAL = 'mc_identificacao_checkout_v1';
+const VALIDADE_IDENTIFICACAO_LOCAL = 30 * 24 * 60 * 60 * 1000;
+
+function limparIdentificacaoLocal(dados) {
+    if (typeof dados?.nome !== 'string' || typeof dados.telefone !== 'string') return null;
+    const nome = dados.nome.trim();
+    const telefone = dados.telefone.trim();
+    if (nome.length < 2 || nome.length > 100 || !/\p{L}/u.test(nome) ||
+        telefone.length > 30 || !/^\+?[0-9() .-]+$/.test(telefone) ||
+        !identidadeEndereco({ nome, telefone })) return null;
+    return { nome, telefone };
+}
+
+function lerIdentificacaoLocal() {
+    try {
+        const registro = JSON.parse(localStorage.getItem(IDENTIFICACAO_LOCAL));
+        if (!registro) return null;
+        const agora = Date.now();
+        const identificacao = limparIdentificacaoLocal(registro);
+        if (identificacao && Number.isSafeInteger(registro.salvoEm) &&
+            registro.salvoEm <= agora && agora - registro.salvoEm < VALIDADE_IDENTIFICACAO_LOCAL) return identificacao;
+        localStorage.removeItem(IDENTIFICACAO_LOCAL);
+    } catch {}
+    return null;
+}
+
+function memoriaIdentificacaoDoPedido(payload) {
+    return document.getElementById('lembrarIdentificacao')?.checked ? limparIdentificacaoLocal(payload) : null;
+}
+
+function lembrarIdentificacaoAposPedido(memoria) {
+    if (!memoria) return;
+    try {
+        localStorage.setItem(IDENTIFICACAO_LOCAL, JSON.stringify({ ...memoria, salvoEm: Date.now() }));
+    } catch {}
+}
+
+function atualizarOpcaoIdentificacaoLocal() {
+    document.getElementById('ultimosDadosCliente').hidden = !lerIdentificacaoLocal();
+}
+
+function usarUltimosDadosCliente() {
+    const identificacao = lerIdentificacaoLocal();
+    if (!identificacao) {
+        atualizarOpcaoIdentificacaoLocal();
+        return;
+    }
+    document.getElementById('nomeCliente').value = identificacao.nome;
+    document.getElementById('telefoneCliente').value = identificacao.telefone;
+    capturarCliente();
+    document.getElementById('nomeCliente').focus();
+    document.getElementById('avisoIdentificacaoLocal').textContent = 'Dados preenchidos. Confira antes de continuar.';
+}
+
+function esquecerUltimosDadosCliente() {
+    const aviso = document.getElementById('avisoIdentificacaoLocal');
+    try {
+        localStorage.removeItem(IDENTIFICACAO_LOCAL);
+        document.getElementById('lembrarIdentificacao').checked = false;
+        atualizarOpcaoIdentificacaoLocal();
+        document.getElementById('nomeCliente').focus();
+        aviso.textContent = 'Dados salvos apagados deste navegador.';
+    } catch {
+        aviso.textContent = 'Não foi possível apagar os dados deste navegador.';
+    }
+}
+
 function capturarCliente() {
     state.cliente.nome = document.getElementById('nomeCliente').value.trim();
     state.cliente.telefone = document.getElementById('telefoneCliente').value.trim();
@@ -778,6 +847,7 @@ function capturarCliente() {
 function irParaEtapa(step) {
     state.step = step;
     steps.forEach(c => c.classList.toggle('active', Number(c.dataset.step) === step));
+    if (step === 3) atualizarOpcaoIdentificacaoLocal();
     if (step === 4) selecionarModoEntrega(state.modoEntrega);
     if (step === 5) atualizarTotalPagamento();
     if (step === 6) preencherRevisao();
@@ -1182,6 +1252,7 @@ async function enviarPedido(e) {
             state.tentativa = { conteudo, chave: crypto.randomUUID(), incerta: false };
         }
         const memoriaEndereco = memoriaEnderecoDoPedido(payload);
+        const memoriaIdentificacao = memoriaIdentificacaoDoPedido(payload);
         state.tentativa.incerta = true;
         const resp = await fetch(ENDPOINTS.criarPedido, {
             method: 'POST',
@@ -1193,6 +1264,7 @@ async function enviarPedido(e) {
         if (resp.ok && data?.numeroPedido && typeof data.valorTotal === 'number') {
             state.pedidoRegistrado = true;
             void lembrarEnderecoAposPedido(memoriaEndereco);
+            lembrarIdentificacaoAposPedido(memoriaIdentificacao);
             abrirAcompanhamento({ chave: state.tentativa.chave, numero: data.numeroPedido,
                 total: data.valorTotal, modoEntrega: payload.modoEntrega === 'retirada' ? 'retirada' : 'entrega', status: 'recebido' });
             document.querySelectorAll('[data-prev]').forEach(b => b.disabled = true);
@@ -1285,6 +1357,9 @@ document.getElementById('btnIrCarrinho').addEventListener('click', async () => {
     irParaEtapa(2);
     document.getElementById('tituloCarrinho').focus({preventScroll:true});
 });
+
+document.getElementById('btnUsarUltimosDados').addEventListener('click', usarUltimosDadosCliente);
+document.getElementById('btnEsquecerUltimosDados').addEventListener('click', esquecerUltimosDadosCliente);
 
 document.querySelectorAll('[data-next]').forEach(btn => {
     btn.addEventListener('click', () => {

@@ -2251,3 +2251,14 @@ body:has(#formPedido:not([hidden]) [data-step="1"].active) .toast.show { bottom:
     .etapa-carrinho .qty-btn { width: 34px; }
     .cart-item-subtotal { font-size: .83rem; line-height: 1.2; }
 }
+
+/* Dados do cliente lembrados no navegador (somente com consentimento). */
+.ultimos-dados { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 13px; }
+.ultimos-dados[hidden] { display: none; }
+.ultimos-dados .btn { min-height: 40px; padding: 8px 12px; }
+.btn-esquecer-dados { background: none; border: 0; color: var(--muted); text-decoration: underline; font: inherit; font-size: .83rem; min-height: 40px; cursor: pointer; }
+.lembrar-identificacao { display: flex; align-items: center; gap: 8px; min-height: 38px; margin-top: 9px; cursor: pointer; font-size: .9rem; }
+.lembrar-identificacao input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.nota-identificacao, .aviso-identificacao { color: var(--muted); font-size: .8rem; }
+.aviso-identificacao { margin: 5px 0 0; }
+.aviso-identificacao:empty { margin: 0; }

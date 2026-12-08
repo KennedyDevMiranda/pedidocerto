@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
-    <link rel="stylesheet" href="pedido.css?v=resumo-compacto-1" />
+    <link rel="stylesheet" href="pedido.css?v=identificacao-local-1" />
 </head>
 <body>
     <main class="app-shell">
@@ -103,8 +103,12 @@
                         <p>Informe seu nome e telefone com DDD para este pedido.</p>
                     </div>
 
+                    <div class="ultimos-dados" id="ultimosDadosCliente" hidden>
+                        <button type="button" class="btn btn-secondary" id="btnUsarUltimosDados">Usar últimos dados</button>
+                        <button type="button" class="btn-esquecer-dados" id="btnEsquecerUltimosDados">Esquecer dados salvos</button>
+                    </div>
                     <div class="form-grid">
-                                                <div class="row two">
+                        <div class="row two">
                             <div class="form-group">
                                 <label for="nomeCliente">Nome completo</label>
                                 <input type="text" id="nomeCliente" autocomplete="name" maxlength="100" placeholder="Nome do cliente" />
@@ -114,8 +118,13 @@
                                 <input type="tel" id="telefoneCliente" autocomplete="tel" maxlength="30" placeholder="(00) 00000-0000" />
                             </div>
                         </div>
-
-                                            </div>
+                    </div>
+                    <label class="lembrar-identificacao">
+                        <input type="checkbox" id="lembrarIdentificacao" aria-describedby="notaIdentificacaoLocal" />
+                        <span>Lembrar meu nome e telefone</span>
+                    </label>
+                    <small class="nota-identificacao" id="notaIdentificacaoLocal">Salva neste navegador após confirmar o pedido. Não marque em aparelhos compartilhados.</small>
+                    <p class="aviso-identificacao" id="avisoIdentificacaoLocal" role="status" aria-live="polite"></p>
 
                     <div class="sticky-actions dual">
                         <button type="button" class="btn btn-secondary" data-prev>Voltar</button>
@@ -384,6 +393,6 @@
     </div>
 
     <script src="config.js"></script>
-    <script src="pedido.js?v=resumo-compacto-1"></script>
+    <script src="pedido.js?v=identificacao-local-1"></script>
 </body>
 </html>

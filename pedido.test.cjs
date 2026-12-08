@@ -11,7 +11,7 @@ function harness(){
  lerCache:k=>ctx.fixtureCache[k],salvarCache:()=>{},
  CACHE_KEYS:{status:'status',produtos:'produtos'},ENDPOINTS:{criarPedido:'/pedidos'},
  carregarProdutos:()=>{calls.products++},carregarCategorias:()=>{calls.categories++},renderProdutos:()=>{},animarCarrinhoFlutuante:()=>{},
- abrirAcompanhamento:p=>{ctx.acompanhado=p;},memoriaEnderecoDoPedido:()=>null,lembrarEnderecoAposPedido:()=>{},
+ abrirAcompanhamento:p=>{ctx.acompanhado=p;},memoriaEnderecoDoPedido:()=>null,lembrarEnderecoAposPedido:()=>{},memoriaIdentificacaoDoPedido:()=>ctx.consentiu?{nome:ctx.payload.nome}:null,lembrarIdentificacaoAposPedido:d=>{if(d)ctx.memoriaIdentificacao=d;},
  montarPayload:()=>({...ctx.payload}),formatCurrency:String,preencherRevisao:()=>{},showToast:()=>{},renderCarrinho:()=>{},
  fetch:async (url,opts)=>{
   if(url.endsWith('/api/status')){
@@ -111,7 +111,7 @@ test('sem a faixa, as seis etapas e a navegacao continuam funcionando',()=>{
  }));
  assert.deepEqual(steps.map(x=>Number(x.dataset.step)),[1,2,3,4,5,6]);
  const chamadas=[];
- const ctx=vm.createContext({state:{},steps,selecionarModoEntrega:()=>chamadas.push(4),
+ const ctx=vm.createContext({state:{},steps,atualizarOpcaoIdentificacaoLocal:()=>{},selecionarModoEntrega:()=>chamadas.push(4),
   atualizarTotalPagamento:()=>chamadas.push(5),preencherRevisao:()=>chamadas.push(6),
   window:{scrollTo:()=>{}}});
  vm.runInContext(grab('function irParaEtapa(step)', 'function validarEtapaAtual()'),ctx);
@@ -323,4 +323,43 @@ test('Seu pedido reúne os contadores sem juntar o total nem remover as ações'
  assert.match(resumo,/summary-card resumo-contagens[\s\S]*id="resumoItens"[\s\S]*id="resumoQuantidade"[\s\S]*summary-card highlight[\s\S]*id="resumoTotal"/);
  assert.match(resumo,/id="observacao"/);
  assert.match(s,/class="cart-item-valores"[\s\S]*data-acrescentar-item[\s\S]*cart-item-remover/);
+});
+
+test('identificacao local fica fora da API e so grava depois de pedido confirmado',async()=>{
+ const h=harness();
+ await h.check();
+ h.ctx.consentiu=true;
+ h.ctx.lost=true; await h.send();
+ assert.equal(h.ctx.memoriaIdentificacao,undefined);
+ h.ctx.lost=false; await h.send();
+ assert.equal(h.ctx.memoriaIdentificacao.nome,'Teste');
+ assert.ok(!('lembrarIdentificacao' in h.calls.bodies.at(-1)));
+ const outro=harness();await outro.check();await outro.send();
+ assert.equal(outro.ctx.memoriaIdentificacao,undefined);
+});
+test('ultimos dados exigem consentimento, ficam editaveis e podem ser apagados ou expirar',()=>{
+ const campos=Object.fromEntries(['nomeCliente','telefoneCliente','lembrarIdentificacao','ultimosDadosCliente','avisoIdentificacaoLocal'].map(k=>[k,{value:'',focus(){}}]));
+ const dados=new Map();let clock=1000;
+ const ctx=vm.createContext({document:{getElementById:k=>campos[k]},capturarCliente(){},
+ Date:{now:()=>clock},identidadeEndereco:x=>x.telefone==='(27) 99999-0000'?'ok':'',
+ localStorage:{getItem:k=>dados.get(k)||null,setItem:(k,v)=>dados.set(k,v),removeItem:k=>dados.delete(k)}});
+ vm.runInContext(grab('const IDENTIFICACAO_LOCAL','function capturarCliente()'),ctx);
+ const cliente={nome:'Ana Teste',telefone:'(27) 99999-0000',endereco:'Confidencial'};
+ assert.equal(ctx.memoriaIdentificacaoDoPedido(cliente),null);
+ campos.lembrarIdentificacao.checked=true;
+ const memoria=ctx.memoriaIdentificacaoDoPedido(cliente);
+ ctx.lembrarIdentificacaoAposPedido(memoria);
+ assert.deepEqual(Object.keys(JSON.parse([...dados.values()][0])).sort(),['nome','salvoEm','telefone']);
+ ctx.atualizarOpcaoIdentificacaoLocal();
+ assert.equal(campos.ultimosDadosCliente.hidden,false);
+ assert.equal(campos.nomeCliente.value,'');
+ ctx.usarUltimosDadosCliente();
+ assert.equal(campos.nomeCliente.value,'Ana Teste');
+ assert.equal(campos.telefoneCliente.value,cliente.telefone);
+ ctx.esquecerUltimosDadosCliente();
+ assert.equal(dados.size,0);
+ assert.equal(campos.ultimosDadosCliente.hidden,true);
+ ctx.lembrarIdentificacaoAposPedido(memoria);clock+=30*24*60*60*1000;
+ assert.equal(ctx.lerIdentificacaoLocal(),null);
+ assert.equal(dados.size,0);
 });
