@@ -250,7 +250,7 @@ test('feedback so aparece quando servidor autoriza; pontos independentes e sem s
     AbortController,setTimeout,clearTimeout,
     fetch:async (url,o)=>{chamadas.push([url,JSON.parse(o.body)]);return {ok:true,json:async()=>({avaliado:true})};}
  });
- vm.runInContext(grab('function exibirParticipacao', 'async function atualizarAcompanhamento'),ctx);
+ vm.runInContext(grab('let pedidoSms = null', 'async function atualizarAcompanhamento'),ctx);
  ctx.exibirParticipacao(ctx.pedidoAcompanhado,{podeAvaliar:false,pontosDoPedido:12});
  assert.equal(node('formAvaliacaoPedido').hidden,true);
  assert.equal(node('pontosDoPedido').hidden,false);
@@ -269,4 +269,38 @@ test('feedback so aparece quando servidor autoriza; pontos independentes e sem s
  ctx.exibirParticipacao(ctx.pedidoAcompanhado,{});
  assert.equal(node('participacaoPedido').hidden,true);
  assert.doesNotMatch(fs.readFileSync('feedback.html','utf8'),/name=["']cpf|id=["']cpf/i);
+});
+
+test('SMS so envia por clique confirmado e mostra saldo apos confirmar codigo', async () => {
+ const els = new Map(), chamadas = [];
+ const node = id => {
+    if (!els.has(id)) els.set(id, {hidden:id==='formSmsPedido', disabled:false,textContent:'',value:'',focus(){}});
+    return els.get(id);
+ };
+ const pedido={status:'concluido',chave:'chave-privada'};
+ const desafio='5b86d839-29d8-4cb9-89b3-6ede42367f29';
+ const ctx=vm.createContext({document:{getElementById:node},pedidoAcompanhado:pedido,
+  ENDPOINTS:{smsFidelidade:'/sms'},AbortController,setTimeout,clearTimeout,
+  fetch:async(url,o)=>{
+   chamadas.push([url,JSON.parse(o.body)]);
+   return {ok:true,json:async()=>url.endsWith('/enviar')?{desafio,terminaEm:'21'}:{saldo:123}};
+  }});
+ vm.runInContext(grab('let pedidoSms = null','async function atualizarAcompanhamento'),ctx);
+ const click={type:'click',preventDefault(){}}, submit={type:'submit',preventDefault(){}};
+ ctx.exibirParticipacao(pedido,{podeVerificarSms:false});
+ await ctx.acionarSmsPedido(click);
+ assert.equal(chamadas.length,0);
+ ctx.exibirParticipacao(pedido,{podeVerificarSms:true});
+ assert.equal(chamadas.length,0);
+ await ctx.acionarSmsPedido(click);
+ assert.equal(node('formSmsPedido').hidden,false);
+ assert.match(node('avisoSmsPedido').textContent,/final 21/);
+ node('codigoSmsPedido').value='123456';
+ await ctx.acionarSmsPedido(submit);
+ assert.deepEqual(chamadas,[['/sms/enviar',{chaveEnvio:'chave-privada'}],['/sms/verificar',{chaveEnvio:'chave-privada',desafio,codigo:'123456'}]]);
+ assert.equal(node('avisoSmsPedido').textContent,'Saldo: 123 pontos.');
+ assert.equal(node('codigoSmsPedido').value,'');
+ ctx.exibirParticipacao(pedido,{podeVerificarSms:false});
+ assert.equal(node('fidelidadeSmsPedido').hidden,true);
+ assert.equal(node('avisoSmsPedido').textContent,'');
 });

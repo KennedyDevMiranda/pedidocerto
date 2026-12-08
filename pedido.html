@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
-    <link rel="stylesheet" href="pedido.css?v=participacao-1" />
+    <link rel="stylesheet" href="pedido.css?v=sms-fidelidade-1" />
 </head>
 <body>
     <main class="app-shell">
@@ -335,6 +335,17 @@
                         <button id="btnEnviarAvaliacaoPedido" class="btn btn-primary" type="submit">Enviar avaliação</button>
                     </form>
                     <p id="avisoAvaliacaoPedido" role="status" aria-live="polite"></p>
+                    <section id="fidelidadeSmsPedido" aria-label="Verificação de telefone" hidden>
+                        <h3>Consultar meus pontos</h3>
+                        <p>O código será enviado ao celular deste pedido.</p>
+                        <button class="btn btn-secondary" type="button" id="btnSmsPedido">Enviar código por SMS</button>
+                        <form id="formSmsPedido" hidden>
+                            <label for="codigoSmsPedido">Código recebido</label>
+                            <input id="codigoSmsPedido" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4,10}" maxlength="10">
+                            <button type="submit" class="btn btn-primary" id="btnConfirmarSmsPedido">Confirmar código</button>
+                        </form>
+                        <p id="avisoSmsPedido" role="status" aria-live="polite"></p>
+                    </section>
                 </section>
                 <div class="acompanhamento-acoes">
                     <button type="button" id="btnAtualizarAcompanhamento" class="btn btn-secondary">Atualizar status</button>
@@ -361,6 +372,6 @@
     </div>
 
     <script src="config.js"></script>
-    <script src="pedido.js?v=participacao-1"></script>
+    <script src="pedido.js?v=sms-fidelidade-1"></script>
 </body>
 </html>

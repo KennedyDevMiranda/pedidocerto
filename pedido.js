@@ -7,6 +7,7 @@
 const ENDPOINTS = {
     criarPedido: `${API_BASE}/api/checkout/convidado`,
     acompanhar: `${API_BASE}/api/checkout/convidado/acompanhar`,
+    smsFidelidade: `${API_BASE}/api/checkout/convidado/fidelidade`,
     avaliar: `${API_BASE}/api/checkout/convidado/avaliar`,
     listarProdutos: (busca = '') => {
         const q = busca ? `?busca=${encodeURIComponent(busca)}` : '';
@@ -924,6 +925,75 @@ function exibirStatusAcompanhamento() {
 }
 
 
+
+let pedidoSms = null, desafioSms = null, pausaSmsAte = 0;
+function exibirSmsPedido(p, permitido) {
+    const area = document.getElementById('fidelidadeSmsPedido');
+    if (!permitido || pedidoSms !== p) {
+        pedidoSms = permitido ? p : null;
+        desafioSms = null;
+        pausaSmsAte = 0;
+        document.getElementById('formSmsPedido').hidden = true;
+        document.getElementById('avisoSmsPedido').textContent = '';
+        document.getElementById('codigoSmsPedido').value = '';
+    }
+    area.hidden = !permitido;
+}
+async function acionarSmsPedido(e) {
+    const confirmar = e.type === 'submit';
+    e.preventDefault();
+    const p = pedidoSms;
+    if (!p || p !== pedidoAcompanhado || document.getElementById('fidelidadeSmsPedido').hidden) return;
+    const envio = document.getElementById('btnSmsPedido');
+    const confirmarBtn = document.getElementById('btnConfirmarSmsPedido');
+    if (envio.disabled || confirmarBtn.disabled) return;
+    const form = document.getElementById('formSmsPedido');
+    const campo = document.getElementById('codigoSmsPedido');
+    const aviso = document.getElementById('avisoSmsPedido');
+    if (confirmar && (!desafioSms || !/^[0-9]{4,10}$/.test(campo.value))) return;
+    if (!confirmar && Date.now() < pausaSmsAte) {
+        aviso.textContent = 'Aguarde um minuto antes de solicitar outro código.';
+        return;
+    }
+    envio.disabled = confirmarBtn.disabled = true;
+    const cancelar = new AbortController();
+    const timer = setTimeout(() => cancelar.abort(), 12000);
+    try {
+        const rota = confirmar ? '/verificar' : '/enviar';
+        const payload = {chaveEnvio:p.chave};
+        if (confirmar) Object.assign(payload, {desafio:desafioSms,codigo:campo.value});
+        if (!confirmar) pausaSmsAte = Date.now() + 60000;
+        const r = await fetch(ENDPOINTS.smsFidelidade+rota,{
+            method:'POST',cache:'no-store',signal:cancelar.signal,
+            headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
+        });
+        if (pedidoSms !== p) return;
+        if (!r.ok) {
+            if (r.status === 429) {aviso.textContent='Limite de tentativas. Tente mais tarde.';return;}
+            if (confirmar && r.status === 422) {aviso.textContent='Código inválido ou expirado.';return;}
+            if (!confirmar && r.status === 422) {aviso.textContent='O celular deste pedido não está apto a receber o código.';return;}
+            throw new Error();
+        }
+        const dados = await r.json();
+        if (pedidoSms !== p) return;
+        if (confirmar) {
+            if (!Number.isSafeInteger(dados.saldo) || dados.saldo < 0) throw new Error();
+            desafioSms = null; campo.value = ''; form.hidden = true;
+            aviso.textContent = 'Saldo: ' + dados.saldo + (dados.saldo === 1 ? ' ponto.' : ' pontos.');
+        } else {
+            if (!/^[a-f0-9-]{36}$/i.test(dados.desafio) || !/^[0-9]{2}$/.test(dados.terminaEm)) throw new Error();
+            desafioSms = dados.desafio; campo.value = ''; form.hidden = false;
+            aviso.textContent = 'Código enviado ao celular com final ' + dados.terminaEm + '.';
+            campo.focus();
+        }
+    } catch {
+        if (pedidoSms === p) aviso.textContent = 'SMS indisponível no momento. Tente mais tarde.';
+    } finally {
+        clearTimeout(timer);
+        envio.disabled = confirmarBtn.disabled = false;
+    }
+}
+
 function exibirParticipacao(p, data = {}) {
     const box = document.getElementById('participacaoPedido');
     const form = document.getElementById('formAvaliacaoPedido');
@@ -934,7 +1004,9 @@ function exibirParticipacao(p, data = {}) {
     const ja = concluido && data.jaAvaliado === true;
     const credito = concluido && Number.isInteger(data.pontosDoPedido) && data.pontosDoPedido > 0
         ? data.pontosDoPedido : 0;
-    box.hidden = !(pode || ja || credito);
+    const sms = concluido && data.podeVerificarSms === true;
+    box.hidden = !(pode || ja || credito || sms);
+    exibirSmsPedido(p, sms);
     form.hidden = !pode;
     aviso.textContent = ja ? 'Avaliação registrada. Obrigado!' : '';
     pontos.hidden = !credito;
@@ -1212,6 +1284,8 @@ function atualizarTrocoInfo() {
 }
 
 document.getElementById('formAvaliacaoPedido').addEventListener('submit', enviarAvaliacaoPedido);
+document.getElementById('btnSmsPedido').addEventListener('click', acionarSmsPedido);
+document.getElementById('formSmsPedido').addEventListener('submit', acionarSmsPedido);
 document.getElementById('formPedido').addEventListener('submit', enviarPedido);
 document.getElementById('btnNovoPedido').addEventListener('click', voltarDoAcompanhamento);
 document.getElementById('btnAtualizarAcompanhamento').addEventListener('click', atualizarAcompanhamento);

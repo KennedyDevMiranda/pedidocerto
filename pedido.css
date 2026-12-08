@@ -2118,3 +2118,6 @@ body {
 .participacao-pedido form { display:grid; gap:.6rem; }
 .participacao-pedido :is(select,textarea) { width:100%; padding:.65rem; border:1px solid #bbb; border-radius:.55rem; font:inherit; }
 .participacao-pedido .btn { justify-self:start; margin-top:.35rem; }
+
+#fidelidadeSmsPedido { border-top:1px solid #ddd; padding-top:1rem; margin-top:1rem }
+#codigoSmsPedido { padding:.6rem; max-width:12rem }
