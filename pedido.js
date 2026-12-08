@@ -6,6 +6,7 @@
 
 const ENDPOINTS = {
     criarPedido: `${API_BASE}/api/checkout/convidado`,
+    cotarCupom: `${API_BASE}/api/checkout/convidado/cupom`,
     acompanhar: `${API_BASE}/api/checkout/convidado/acompanhar`,
     smsFidelidade: `${API_BASE}/api/checkout/convidado/fidelidade`,
     avaliar: `${API_BASE}/api/checkout/convidado/avaliar`,
@@ -71,6 +72,8 @@ const state = {
     mensagemLoja: '',       // mensagem personalizada do admin
     horarioTexto: '',
     checkoutConvidado: false,
+    cuponsCheckout: false,
+    cupom: null,
     tentativa: null,
     taxaEntrega: null,
     zonasEntrega: [],
@@ -96,6 +99,9 @@ function resetarPedido() {
     state.pedidoRegistrado = false;
     atualizarBloqueioHorario();
     state.carrinho = [];
+    invalidarCupom();
+    document.getElementById('codigoCupom').value = '';
+    estadoCupom('');
     state.modoEntrega = 'retirada';
     state.tentativa = null;
     state.cliente = { nome: '', telefone: '' };
@@ -121,7 +127,7 @@ function resetarPedido() {
     if (troco) troco.value = '';
     const trocoGroup = document.getElementById('trocoGroup');
     if (trocoGroup) trocoGroup.style.display = 'none';
-    document.querySelectorAll('.payment-option').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.payment-option').forEach(x => { x.classList.remove('active'); x.setAttribute('aria-pressed','false'); });
     document.getElementById('formaPagamento').value = '0';
 
     renderCarrinho();
@@ -418,8 +424,9 @@ function getResumo() {
     const quantidade = state.carrinho.reduce((a, i) => a + i.quantidade, 0);
     const subtotal = state.carrinho.reduce((a, i) => a + i.quantidade * i.preco, 0);
     const taxaEntrega = state.modoEntrega === 'retirada' ? 0 : (state.taxaEntrega ?? 0);
-    const total = Math.round((subtotal + taxaEntrega) * 100) / 100;
-    return { itens, quantidade, subtotal, taxaEntrega, total };
+    const desconto = cupomAtual()?.desconto ?? 0;
+    const total = Math.round((subtotal + taxaEntrega - desconto) * 100) / 100;
+    return { itens, quantidade, subtotal, taxaEntrega, desconto, total };
 }
 
 function renderCarrinho() {
@@ -920,6 +927,16 @@ function validarEtapaAtual() {
     }
 
     if (s === 5) {
+        const campoCupom = document.getElementById('codigoCupom');
+        if (campoCupom.value.trim() && !cupomAtual()) {
+            estadoCupom('Aplique o cupom ou apague o código para continuar.', true);
+            campoCupom.focus();
+            return false;
+        }
+        if (getResumo().total <= 0) {
+            estadoCupom('Este pedido precisa ter um valor a pagar. Remova o cupom ou ajuste o carrinho.', true);
+            return false;
+        }
         if (!state.formaPagamento) {
             showToast('Selecione a forma de pagamento.', 'error');
             return false;
@@ -956,7 +973,7 @@ function validarEtapaAtual() {
    =================================================================== */
 
 function preencherRevisao() {
-    const { subtotal, taxaEntrega, total } = getResumo();
+    const { subtotal, taxaEntrega, desconto, total } = getResumo();
     const linhas = (id, textos) => {
         document.getElementById(id).replaceChildren(...textos.filter(Boolean).map(texto => {
             const p = document.createElement('p');
@@ -969,6 +986,7 @@ function preencherRevisao() {
     linhas('reviewItens', state.carrinho.map(i => i.quantidade + ' × ' + i.nome + ' — ' + formatCurrency(i.quantidade * i.preco)));
     linhas('reviewPagamento', [FORMAS_PAGAMENTO[state.formaPagamento]]);
     linhas('reviewValores', ['Subtotal: ' + formatCurrency(subtotal), 'Taxa de entrega: ' + formatCurrency(taxaEntrega),
+        desconto > 0 ? 'Desconto do cupom: −' + formatCurrency(desconto) : '',
         'Total: ' + formatCurrency(total), state.trocoPara > 0 ? 'Troco para: ' + formatCurrency(state.trocoPara) : '',
         state.observacao ? 'Obs: ' + state.observacao : '']);
 }
@@ -982,6 +1000,7 @@ function montarPayload() {
             bairro: state.endereco.bairro, cep: state.endereco.cep
         } : {}), observacao: state.observacao, formaPagamento: state.formaPagamento,
         trocoPara: state.trocoPara, totalEsperado: getResumo().total,
+        ...(cupomAtual() ? { codigoCupom: cupomAtual().codigo } : {}),
         itens: state.carrinho.map(i => ({ produtoId: i.produtoId, quantidade: i.quantidade }))
     };
 }
@@ -1276,6 +1295,12 @@ async function enviarPedido(e) {
             return;
         }
         if ((resp.status === 400 || resp.status === 409 || resp.status === 422) && data) state.tentativa.incerta = false;
+        if (payload.codigoCupom && resp.status === 409 && data) {
+            invalidarCupom();
+            irParaEtapa(5);
+            estadoCupom(data.mensagem || 'O desconto mudou. Consulte o cupom de novo.', true);
+            return;
+        }
         showToast(data?.mensagem || 'Erro ao criar pedido.', 'error');
     } catch (err) {
         showToast(err.message || 'Sem conexão com o servidor.', 'error');
@@ -1285,13 +1310,115 @@ async function enviarPedido(e) {
     }
 }
 
+let identificadorCotacaoCupom = 0;
+function itensCupom() {
+    return state.carrinho.map(i => ({ produtoId: i.produtoId, quantidade: i.quantidade, preco: i.preco }));
+}
+
+function cupomAtual() {
+    const c = state.cupom;
+    return c && c.itens === JSON.stringify(itensCupom()) ? c : null;
+}
+
+function estadoCupom(mensagem, erro = false) {
+    const aviso = document.getElementById('avisoCupom');
+    aviso.textContent = mensagem;
+    aviso.classList.toggle('cupom-erro', erro);
+}
+
+function invalidarCupom() {
+    identificadorCotacaoCupom++;
+    state.cupom = null;
+    document.getElementById('btnAplicarCupom').disabled = false;
+    document.getElementById('btnAplicarCupom').textContent = 'Aplicar';
+}
+
+async function aplicarCupom() {
+    const campo = document.getElementById('codigoCupom');
+    const botao = document.getElementById('btnAplicarCupom');
+    if (cupomAtual()) {
+        invalidarCupom();
+        campo.value = '';
+        estadoCupom('');
+        atualizarTotalPagamento();
+        return;
+    }
+    if (!state.cuponsCheckout || botao.disabled) return;
+    const codigo = campo.value.trim();
+    if (codigo.length === 0 || codigo.length > 30) {
+        estadoCupom('Informe o código do cupom.', true);
+        return;
+    }
+    if (!podeEnviarPedido()) {
+        estadoCupom('A loja não está aceitando pedidos agora.', true);
+        return;
+    }
+    const itens = itensCupom();
+    const assinatura = JSON.stringify(itens);
+    const vez = ++identificadorCotacaoCupom;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6500);
+    botao.disabled = true;
+    estadoCupom('Conferindo cupom…');
+    try {
+        const resposta = await fetch(ENDPOINTS.cotarCupom, {
+            method:'POST', headers:{'Content-Type':'application/json'}, cache:'no-store', signal:ctrl.signal,
+            body:JSON.stringify({codigo,itens:itens.map(({produtoId,quantidade})=>({produtoId,quantidade}))})
+        });
+        const dados = await resposta.json().catch(() => null);
+        if (vez !== identificadorCotacaoCupom || campo.value.trim() !== codigo ||
+            assinatura !== JSON.stringify(itensCupom()) || state.step !== 5) return;
+        if (!resposta.ok) {
+            estadoCupom(resposta.status === 429 ? 'Aguarde um instante antes de tentar novamente.' :
+                dados?.mensagem || 'Não foi possível conferir o cupom agora.', true);
+            return;
+        }
+        const { subtotal, taxaEntrega } = getResumo();
+        const centavos = n => Math.round(n * 100);
+        if (!Number.isFinite(dados?.subtotal) || centavos(dados.subtotal) !== centavos(subtotal)) {
+            estadoCupom('O preço dos itens mudou. Confira o carrinho antes de tentar novamente.', true);
+            return;
+        }
+        if (!Number.isFinite(dados?.desconto) || dados.desconto <= 0 || centavos(dados.desconto) > centavos(subtotal) ||
+            centavos(subtotal + taxaEntrega - dados.desconto) <= 0) {
+            estadoCupom('O cupom não se aplica a este valor. Confira o carrinho.', true);
+            return;
+        }
+        state.cupom = { codigo, desconto:dados.desconto, itens:assinatura };
+        estadoCupom('Cupom aplicado.');
+        atualizarTotalPagamento();
+    } catch {
+        if (vez === identificadorCotacaoCupom) estadoCupom('Não foi possível conferir o cupom agora.', true);
+    } finally {
+        clearTimeout(timer);
+        if (vez === identificadorCotacaoCupom) botao.disabled = false;
+    }
+}
+
 function atualizarTotalPagamento() {
-    document.getElementById('totalPagamento').textContent = formatCurrency(getResumo().total);
+    const {total, desconto} = getResumo();
+    const cupom = cupomAtual();
+    document.getElementById('pagamentoCupom').hidden = !state.cuponsCheckout;
+    document.getElementById('btnAplicarCupom').textContent = cupom ? 'Remover' : 'Aplicar';
+    document.getElementById('descontoPagamento').hidden = !desconto;
+    document.getElementById('valorDescontoPagamento').textContent = desconto ? '−' + formatCurrency(desconto) : '';
+    document.getElementById('totalPagamento').textContent = formatCurrency(total);
+    if (state.formaPagamento === 1) atualizarTrocoInfo();
     document.getElementById('taxaCheckoutTexto').textContent = state.modoEntrega === 'retirada' ? 'Sem taxa na retirada' :
         state.taxaEntrega === null ? 'Entrega indisponível' : formatCurrency(state.taxaEntrega);
 }
 
 let animacaoCarrinho;
+document.getElementById('btnAplicarCupom').addEventListener('click', aplicarCupom);
+document.getElementById('codigoCupom').addEventListener('input', () => {
+    invalidarCupom();
+    estadoCupom('');
+    atualizarTotalPagamento();
+});
+document.getElementById('codigoCupom').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); void aplicarCupom(); }
+});
+
 function animarCarrinhoFlutuante() {
     const botao = document.getElementById('btnIrCarrinho');
     if (!botao.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -1388,8 +1515,9 @@ document.getElementById('cep').addEventListener('input', (e) => {
 
 document.querySelectorAll('.payment-option').forEach(btn => {
     btn.addEventListener('click', () => {
-        document.querySelectorAll('.payment-option').forEach(x => x.classList.remove('active'));
+        document.querySelectorAll('.payment-option').forEach(x => { x.classList.remove('active'); x.setAttribute('aria-pressed','false'); });
         btn.classList.add('active');
+        btn.setAttribute('aria-pressed','true');
         state.formaPagamento = parseInt(btn.dataset.value);
         document.getElementById('formaPagamento').value = state.formaPagamento;
         const trocoGroup = document.getElementById('trocoGroup');
@@ -1631,6 +1759,7 @@ async function consultarStatusLoja() {
         state.lojaAberta = status.estado === 'aberta' || status.estado === 'pausada';
         state.aceitaPedidos = status.aceitaPedidos;
         state.checkoutConvidado = dados.checkoutConvidado === true;
+        state.cuponsCheckout = dados.cuponsCheckout === true;
         state.zonasEntrega = Array.isArray(dados.zonasEntrega) ?
             dados.zonasEntrega.filter(z => z && typeof z.cidade === 'string' &&
                 typeof z.uf === 'string' && typeof z.bairro === 'string') : [];

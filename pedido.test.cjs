@@ -373,3 +373,24 @@ test('endereco compacto mantem todos os campos obrigatorios visiveis nos modos c
  assert.match(endereco,/id="tabRetirada" aria-controls="panelRetirada" aria-pressed="false"/);
  assert.match(endereco,/id="tabNovo" aria-controls="panelNovo" aria-pressed="false"/);
 });
+
+test('cupom confirma o subtotal no servidor, invalida ao alterar itens e recalcula o total',async()=>{
+ const els=new Map();
+ const el=id=>{if(!els.has(id))els.set(id,{value:'',classList:{toggle(){}}});return els.get(id);};
+ const ctx=vm.createContext({document:{getElementById:el},state:{carrinho:[{produtoId:7,quantidade:2,preco:5}],
+  step:5,modoEntrega:'novo',taxaEntrega:3,cuponsCheckout:true},ENDPOINTS:{cotarCupom:'/cupom'},AbortController,
+  setTimeout:()=>0,clearTimeout(){},podeEnviarPedido:()=>true,formatCurrency:String,requests:[],
+  fetch:async(url,req)=>{ctx.requests.push(JSON.parse(req.body));return {ok:true,json:async()=>({subtotal:10,desconto:2})};}});
+ vm.runInContext(grab('function getResumo()', 'function renderCarrinho()')+
+  grab('let identificadorCotacaoCupom','let animacaoCarrinho;'),ctx);
+ el('codigoCupom').value='TESTE';await ctx.aplicarCupom();
+ assert.equal(ctx.getResumo().total,11);
+ assert.equal(ctx.requests[0].codigo,'TESTE');
+ assert.deepEqual(ctx.requests[0].itens,[{produtoId:7,quantidade:2}]);
+ ctx.state.carrinho[0].quantidade=1;
+ assert.equal(ctx.getResumo().total,8);
+ assert.equal(ctx.cupomAtual(),null);
+ await ctx.aplicarCupom();
+ assert.equal(ctx.cupomAtual(),null);
+ assert.match(el('avisoCupom').textContent,/preço dos itens mudou/);
+});

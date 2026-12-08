@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
-    <link rel="stylesheet" href="pedido.css?v=endereco-compacto-1" />
+    <link rel="stylesheet" href="pedido.css?v=pagamento-cupom-1" />
 </head>
 <body>
     <main class="app-shell">
@@ -224,37 +224,35 @@
                 <section class="step-card" data-step="5">
                     <div class="section-head">
                         <h2>Forma de pagamento</h2>
-                        <p>Selecione como o cliente deseja pagar este pedido.</p>
                     </div>
 
-                    <!-- Valor total do pedido -->
-                    <div class="status-box highlight" style="font-size:1.1rem;font-weight:800;text-align:center;margin-bottom:14px;padding:14px;background:linear-gradient(135deg,rgba(37,99,235,.06),rgba(37,99,235,.12));border:1px solid var(--accent);border-radius:var(--radius-sm);">
-                        💰 Valor total: <span id="totalPagamento">R$ 0,00</span>
+                    <div class="pagamento-valores" aria-live="polite">
+                        <div><span>Taxa de entrega</span><strong id="taxaCheckoutTexto">A confirmar</strong></div>
+                        <div id="descontoPagamento" hidden><span>Desconto</span><strong id="valorDescontoPagamento"></strong></div>
+                        <div class="pagamento-total"><span>Total</span><strong id="totalPagamento">R$ 0,00</strong></div>
                     </div>
 
-                    <div class="payment-grid" id="formasPagamento">
-                        <button type="button" class="payment-option" data-value="1">💵 Dinheiro</button>
-                        <button type="button" class="payment-option" data-value="3">💳 Crédito no recebimento</button>
-                        <button type="button" class="payment-option" data-value="4">💳 Débito no recebimento</button>
+                    <div class="payment-grid" id="formasPagamento" role="group" aria-label="Pagar no recebimento">
+                        <button type="button" class="payment-option" data-value="1" aria-pressed="false">Dinheiro</button>
+                        <button type="button" class="payment-option" data-value="3" aria-pressed="false">Crédito</button>
+                        <button type="button" class="payment-option" data-value="4" aria-pressed="false">Débito</button>
                     </div>
-
+                    <p class="pagamento-nota">Pagamento no recebimento.</p>
                     <input type="hidden" id="formaPagamento" value="" />
 
-                    <div class="form-grid" style="margin-top:14px">
-                        <div class="row two">
-                            <div class="form-group">
-                                <label>🚚 Taxa de entrega</label>
-                                <div class="status-box success" style="font-size:1rem;font-weight:800;text-align:center">
-                                    <span id="taxaCheckoutTexto">A confirmar</span>
-                                </div>
-                                <small style="color:var(--muted)">A taxa é informada pela loja. Retirada sem taxa.</small>
-                            </div>
-                            <div class="form-group" id="trocoGroup" style="display:none">
-                                <label for="trocoPara">💵 Troco para (R$)</label>
-                                <input type="number" id="trocoPara" min="0" step="0.01" value="" placeholder="Ex: 50,00" />
-                                <small id="trocoInfo" style="color:var(--muted)">Informe o valor que o cliente vai pagar em dinheiro.</small>
-                            </div>
+                    <div class="form-group" id="trocoGroup" style="display:none">
+                        <label for="trocoPara">Troco para (R$)</label>
+                        <input type="number" id="trocoPara" min="0" step="0.01" value="" placeholder="Ex.: 50,00" />
+                        <small id="trocoInfo">Informe o valor em dinheiro.</small>
+                    </div>
+
+                    <div class="form-group pagamento-cupom" id="pagamentoCupom" hidden>
+                        <label for="codigoCupom">Cupom de desconto <span>(opcional)</span></label>
+                        <div class="pagamento-cupom-linha">
+                            <input type="text" id="codigoCupom" maxlength="30" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="avisoCupom" placeholder="Digite o código" />
+                            <button class="btn btn-secondary" type="button" id="btnAplicarCupom">Aplicar</button>
                         </div>
+                        <small id="avisoCupom" role="status" aria-live="polite"></small>
                     </div>
 
                     <div class="sticky-actions dual">
@@ -384,6 +382,6 @@
     </div>
 
     <script src="config.js"></script>
-    <script src="pedido.js?v=endereco-compacto-1"></script>
+    <script src="pedido.js?v=pagamento-cupom-1"></script>
 </body>
 </html>

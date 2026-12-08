@@ -2307,3 +2307,29 @@ body:has(#formPedido:not([hidden]) [data-step="1"].active) .toast.show { bottom:
     .endereco-linha-localidade { grid-template-columns: minmax(0, 1fr) 52px; }
     .endereco-bairro { grid-column: 1 / -1; }
 }
+
+/* Pagamento compacto e cupom validado. */
+[data-step="5"] { padding: clamp(12px, 2.8vw, 20px); }
+[data-step="5"] .section-head { margin-bottom: 12px; }
+.pagamento-valores { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: baseline; border: 1px solid var(--border); background: #f6faff; border-radius: 12px; padding: 9px 11px; margin-bottom: 10px; }
+.pagamento-valores > div { min-width: 0; }
+.pagamento-valores span, .pagamento-valores strong { display: block; }
+.pagamento-valores span { color: #485b75; font-size: .76rem; }
+.pagamento-valores strong { color: var(--primary); font-size: .9rem; }
+.pagamento-valores .pagamento-total { margin-left: auto; text-align: right; }
+.pagamento-valores .pagamento-total strong { font-size: 1.1rem; }
+[data-step="5"] .payment-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
+[data-step="5"] .payment-option { min-height: 44px; margin: 0; padding: 7px 3px; font-size: .88rem; border-radius: 9px; }
+.pagamento-nota { color: var(--muted); font-size: .8rem; margin: 4px 0 10px; }
+[data-step="5"] .form-group label { margin-bottom: 4px; }
+[data-step="5"] .form-group input { min-height: 42px; padding: 7px 10px; border-radius: 9px; font-size: 1rem; }
+.pagamento-cupom { margin-top: 9px; }
+.pagamento-cupom label span { font-weight: 400; color: var(--muted); }
+.pagamento-cupom-linha { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 7px; }
+.pagamento-cupom-linha .btn { min-height: 42px; padding: 7px 12px; border-radius: 9px; }
+#avisoCupom:empty { display: none; }
+#avisoCupom.cupom-erro { color: #a71925; }
+[data-step="5"] .sticky-actions.dual { flex-direction: row; gap: 8px; margin-top: 11px; }
+@media (max-width: 620px) {
+    .wizard-shell:has([data-step="5"].active) { padding: 0; border: 0; background: none; box-shadow: none; }
+}
