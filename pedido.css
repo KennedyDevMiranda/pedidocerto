@@ -2075,3 +2075,31 @@ body {
     filter: none;
 }
 .qty-btn:disabled, #btnIrCarrinho:disabled { cursor: not-allowed; opacity: .55; }
+
+/* Acompanhamento após o checkout */
+#formPedido[hidden], .acompanhamento-pedido[hidden],
+.acompanhamento-etapas[hidden], #linkAcompanhamento[hidden] { display: none !important; }
+.acompanhamento-pedido {
+    background: var(--card, #fff);
+    border: 1px solid var(--border, #ddd);
+    border-radius: 20px;
+    padding: clamp(18px, 4vw, 30px);
+    overflow-wrap: anywhere;
+}
+.acompanhamento-status {
+    display: grid;
+    gap: 6px;
+    padding: 16px;
+    border-radius: 14px;
+    border: 1px solid var(--border, #ddd);
+}
+.acompanhamento-status span, .acompanhamento-nota { color: var(--muted, #555); font-size: .9rem; }
+.acompanhamento-status strong { font-size: 1.35rem; }
+.acompanhamento-status strong[data-estado="cancelado"] { color: var(--danger, #a71925); }
+.acompanhamento-etapas { display: grid; gap: 8px; padding: 0; margin: 18px 0; list-style: none; }
+.acompanhamento-etapas li { padding: 8px 12px; border-inline-start: 3px solid var(--border, #ddd); }
+.acompanhamento-etapas li.concluida, .acompanhamento-etapas li.atual { border-color: var(--accent, #275ed8); }
+.acompanhamento-etapas li.atual { font-weight: 700; background: var(--surface, transparent); }
+.acompanhamento-acoes { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+
+.acompanhamento-link { cursor: pointer; font: inherit; }

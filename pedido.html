@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
-    <link rel="stylesheet" href="pedido.css?v=ofertas-1" />
+    <link rel="stylesheet" href="pedido.css?v=acompanhamento-1" />
 </head>
 <body>
     <main class="app-shell">
@@ -289,10 +289,30 @@
                         <button type="button" class="btn btn-secondary" data-prev>Voltar</button>
                         <button type="submit" class="btn btn-primary" id="btnEnviar" disabled>Verificando disponibilidade…</button>
                     </div>
-                    <div id="reciboConvidado" class="status-box success" role="status" hidden></div>
-                    <button type="button" id="btnNovoPedido" class="btn btn-secondary" hidden>Novo pedido</button>
                 </section>
             </form>
+
+            <section id="acompanhamentoPedido" class="acompanhamento-pedido" aria-labelledby="tituloAcompanhamento" hidden>
+                <div class="section-head">
+                    <h2 id="tituloAcompanhamento" tabindex="-1">Acompanhar pedido</h2>
+                    <p id="reciboConvidado"></p>
+                </div>
+                <div class="acompanhamento-status">
+                    <span>Status do pedido</span>
+                    <strong id="statusAcompanhamento" role="status" aria-live="polite"></strong>
+                </div>
+                <ol id="linhaAcompanhamento" class="acompanhamento-etapas" aria-label="Etapas do pedido">
+                    <li>Recebido</li>
+                    <li>Em preparação</li>
+                    <li id="passoPronto">Pronto</li>
+                    <li id="passoConcluido">Concluído</li>
+                </ol>
+                <p id="infoAcompanhamento" class="acompanhamento-nota"></p>
+                <div class="acompanhamento-acoes">
+                    <button type="button" id="btnAtualizarAcompanhamento" class="btn btn-secondary">Atualizar status</button>
+                    <button type="button" id="btnNovoPedido" class="btn btn-primary">Novo pedido</button>
+                </div>
+            </section>
         </section>
     </main>
 
@@ -302,6 +322,7 @@
         <nav class="site-nav" aria-label="Navega&#231;&#227;o do card&#225;pio">
             <a href="/" class="nav-link">🏠 Início</a>
             <a href="/pedido" class="nav-link active" aria-current="page">🛒 Pedidos</a>
+            <button type="button" class="nav-link acompanhamento-link" id="linkAcompanhamento" hidden>Acompanhar pedido</button>
             <a href="/feedback" class="nav-link">⭐ Feedback & Fidelidade</a>
         </nav>
     </footer>
@@ -313,6 +334,6 @@
     </div>
 
     <script src="config.js"></script>
-    <script src="pedido.js?v=ofertas-1"></script>
+    <script src="pedido.js?v=acompanhamento-1"></script>
 </body>
 </html>

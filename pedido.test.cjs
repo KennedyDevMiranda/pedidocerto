@@ -11,6 +11,7 @@ function harness(){
  lerCache:k=>ctx.fixtureCache[k],salvarCache:()=>{},
  CACHE_KEYS:{status:'status',produtos:'produtos'},ENDPOINTS:{criarPedido:'/pedidos'},
  carregarProdutos:()=>{calls.products++},carregarCategorias:()=>{calls.categories++},renderProdutos:()=>{},
+ abrirAcompanhamento:p=>{ctx.acompanhado=p;},
  montarPayload:()=>({...ctx.payload}),formatCurrency:String,preencherRevisao:()=>{},showToast:()=>{},renderCarrinho:()=>{},
  fetch:async (url,opts)=>{
   if(url.endsWith('/api/status')){
@@ -180,4 +181,36 @@ test('consulta antiga que termina depois nao substitui o resultado de busca',asy
  concluir({ok:true,json:async()=>h.produtos});await inicial;
  assert.match(h.listaProdutos.innerHTML,/Sanduiche/);
  assert.doesNotMatch(h.listaProdutos.innerHTML,/Cafe/);
+});
+
+test('checkout abre acompanhamento com a chave da mesma tentativa',async()=>{
+ const h=harness(); await h.check();await h.send();
+ assert.equal(h.calls.post,1);
+ assert.equal(h.ctx.acompanhado.numero,'PED-T');
+ assert.equal(h.ctx.acompanhado.chave,h.calls.bodies[0].chaveEnvio);
+ assert.equal(h.ctx.acompanhado.status,'recebido');
+});
+test('acompanhamento atualiza, mantém último estado se cair e não coloca a chave na URL',async()=>{
+ const nodes={};const node=id=>nodes[id]??=( {hidden:false,textContent:'',dataset:{},focus(){},classList:{toggle(){}}} );
+ const requests=[], timers=[];
+ let corpo={numeroPedido:'PED-T',status:'em_preparo',modoEntrega:'entrega'}, ok=true;
+ const ctx=vm.createContext({document:{getElementById:node,querySelectorAll:()=>[]},state:{pedidoRegistrado:true},
+  sessionStorage:{setItem(){}},formatCurrency:String,window:{scrollTo(){}},ENDPOINTS:{acompanhar:'/api/checkout/convidado/acompanhar'},
+  AbortController,setTimeout:(fun,ms)=>{timers.push({fun,ms});return 1},clearTimeout(){},
+  fetch:async (url,opts)=>{requests.push({url,body:JSON.parse(opts.body)});return {ok,status:ok?200:503,json:async()=>corpo};}});
+ vm.runInContext(grab('const ESTADOS_ACOMPANHAMENTO', 'async function enviarPedido(e)'),ctx);
+ ctx.abrirAcompanhamento({numero:'PED-T',chave:'secret',total:12,status:'recebido',modoEntrega:'entrega'});
+ await new Promise(setImmediate);
+ assert.equal(node('formPedido').hidden,true);
+ assert.equal(node('statusAcompanhamento').dataset.estado,'em_preparo');
+ assert.deepEqual(requests[0],{url:'/api/checkout/convidado/acompanhar',body:{chaveEnvio:'secret'}});
+ assert.ok(timers.some(x=>x.ms===15000));
+ ok=false;await ctx.atualizarAcompanhamento();
+ assert.equal(node('statusAcompanhamento').dataset.estado,'em_preparo');
+ assert.match(node('infoAcompanhamento').textContent,/ltimo status conhecido/);
+ ok=true;corpo={...corpo,status:'cancelado'};timers.length=0;
+ await ctx.atualizarAcompanhamento();
+ assert.equal(node('linhaAcompanhamento').hidden,true);
+ assert.equal(node('statusAcompanhamento').textContent,'Cancelado');
+ assert.equal(timers.some(x=>x.ms===15000),false);
 });

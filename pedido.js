@@ -6,6 +6,7 @@
 
 const ENDPOINTS = {
     criarPedido: `${API_BASE}/api/checkout/convidado`,
+    acompanhar: `${API_BASE}/api/checkout/convidado/acompanhar`,
     listarProdutos: (busca = '') => {
         const q = busca ? `?busca=${encodeURIComponent(busca)}` : '';
         return `${API_BASE}/api/produtos${q}`;
@@ -94,8 +95,6 @@ function resetarPedido() {
     state.modoEntrega = 'retirada';
     state.tentativa = null;
     state.cliente = { nome: '', telefone: '' };
-    document.getElementById('reciboConvidado').hidden = true;
-    document.getElementById('btnNovoPedido').hidden = true;
     document.querySelectorAll('[data-prev]').forEach(b => b.disabled = false);
     state.endereco = { cep: '', logradouro: '', numero: '', bairro: '', cidade: '', uf: '', complemento: '', referencia: '' };
     state.formaPagamento = 0;
@@ -677,6 +676,113 @@ function montarPayload() {
     };
 }
 
+
+const ESTADOS_ACOMPANHAMENTO = ['recebido', 'em_preparo', 'pronto', 'concluido', 'cancelado'];
+const ACOMPANHAMENTO_SESSAO = 'mc_pedido_acompanhamento_v1';
+const ACOMPANHAMENTO_INTERVALO = 15_000;
+let pedidoAcompanhado = null;
+let acompanhamentoPendente = false;
+let acompanhamentoTimer = null;
+
+function guardarAcompanhamento(pedido) {
+    try { sessionStorage.setItem(ACOMPANHAMENTO_SESSAO, JSON.stringify(pedido)); } catch {}
+}
+
+function exibirStatusAcompanhamento() {
+    const p = pedidoAcompanhado;
+    if (!p) return;
+    const rotulos = ['Recebido', 'Em preparação', p.modoEntrega === 'retirada' ? 'Pronto para retirar' : 'Pronto para entrega',
+        p.modoEntrega === 'retirada' ? 'Retirado' : 'Entregue', 'Cancelado'];
+    const indice = ESTADOS_ACOMPANHAMENTO.indexOf(p.status);
+    const status = document.getElementById('statusAcompanhamento');
+    const rotulo = rotulos[indice] || 'Recebido';
+    if (status.textContent !== rotulo) status.textContent = rotulo;
+    status.dataset.estado = p.status;
+    document.getElementById('passoPronto').textContent = rotulos[2];
+    document.getElementById('passoConcluido').textContent = rotulos[3];
+    document.getElementById('linhaAcompanhamento').hidden = p.status === 'cancelado';
+    document.querySelectorAll('#linhaAcompanhamento li').forEach((li, i) => {
+        li.classList.toggle('concluida', i < indice);
+        li.classList.toggle('atual', i === indice);
+        if (i === indice) li.setAttribute('aria-current', 'step');
+        else li.removeAttribute('aria-current');
+    });
+}
+
+async function atualizarAcompanhamento() {
+    const p = pedidoAcompanhado;
+    const tela = document.getElementById('acompanhamentoPedido');
+    if (!p || tela.hidden || acompanhamentoPendente) return;
+    clearTimeout(acompanhamentoTimer);
+    acompanhamentoPendente = true;
+    const btn = document.getElementById('btnAtualizarAcompanhamento');
+    const info = document.getElementById('infoAcompanhamento');
+    btn.disabled = true;
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 7000);
+    let espera = ACOMPANHAMENTO_INTERVALO;
+    try {
+        const r = await fetch(ENDPOINTS.acompanhar, {
+            method: 'POST', cache: 'no-store', signal: abort.signal,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ chaveEnvio: p.chave })
+        });
+        if (r.status === 429) espera = 30_000;
+        if (!r.ok) throw new Error('Consulta indisponível.');
+        const data = await r.json();
+        if (pedidoAcompanhado !== p) return;
+        if (data.numeroPedido !== p.numero || !ESTADOS_ACOMPANHAMENTO.includes(data.status) ||
+            !['retirada', 'entrega'].includes(data.modoEntrega)) throw new Error('Consulta inválida.');
+        p.status = data.status;
+        p.modoEntrega = data.modoEntrega;
+        guardarAcompanhamento(p);
+        exibirStatusAcompanhamento();
+        info.textContent = 'Consultado às ' + new Date().toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' }) + '.';
+    } catch {
+        if (pedidoAcompanhado === p) info.textContent = 'Não foi possível atualizar agora. Mostrando o último status conhecido.';
+    } finally {
+        clearTimeout(timer);
+        acompanhamentoPendente = false;
+        btn.disabled = false;
+        const terminal = pedidoAcompanhado === p && ['cancelado', 'concluido'].includes(p.status);
+        if (!tela.hidden && !terminal) acompanhamentoTimer = setTimeout(atualizarAcompanhamento, espera);
+    }
+}
+
+function abrirAcompanhamento(pedido) {
+    pedidoAcompanhado = pedido;
+    guardarAcompanhamento(pedido);
+    const tela = document.getElementById('acompanhamentoPedido');
+    document.getElementById('formPedido').hidden = true;
+    tela.hidden = false;
+    document.getElementById('linkAcompanhamento').hidden = false;
+    document.getElementById('reciboConvidado').textContent =
+        'Pedido ' + pedido.numero + ' • Total ' + formatCurrency(pedido.total) + ' • Pagamento no recebimento';
+    document.getElementById('infoAcompanhamento').textContent = 'Consultando o status...';
+    document.getElementById('btnNovoPedido').textContent = state.pedidoRegistrado ? 'Novo pedido' : 'Voltar ao cardápio';
+    exibirStatusAcompanhamento();
+    document.getElementById('tituloAcompanhamento').focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+    void atualizarAcompanhamento();
+}
+
+function restaurarAcompanhamento() {
+    try {
+        const p = JSON.parse(sessionStorage.getItem(ACOMPANHAMENTO_SESSAO) || 'null');
+        if (!p || !/^[a-f0-9-]{36}$/i.test(p.chave) || typeof p.numero !== 'string' || p.numero.length > 45 ||
+            !Number.isFinite(p.total) || !ESTADOS_ACOMPANHAMENTO.includes(p.status)) return;
+        abrirAcompanhamento(p);
+    } catch {}
+}
+
+function voltarDoAcompanhamento() {
+    clearTimeout(acompanhamentoTimer);
+    document.getElementById('acompanhamentoPedido').hidden = true;
+    document.getElementById('formPedido').hidden = false;
+    if (state.pedidoRegistrado) resetarPedido();
+    else window.scrollTo(0, 0);
+}
+
 async function enviarPedido(e) {
     e.preventDefault();
     if (state.step !== 6 || state.pedidoEmEnvio || state.pedidoRegistrado) return;
@@ -722,10 +828,8 @@ async function enviarPedido(e) {
 
         if (resp.ok && data?.numeroPedido && typeof data.valorTotal === 'number') {
             state.pedidoRegistrado = true;
-            const recibo = document.getElementById('reciboConvidado');
-            recibo.textContent = 'Pedido ' + data.numeroPedido + ' recebido. Total ' + formatCurrency(data.valorTotal) + '. Pagamento no recebimento.';
-            recibo.hidden = false;
-            document.getElementById('btnNovoPedido').hidden = false;
+            abrirAcompanhamento({ chave: state.tentativa.chave, numero: data.numeroPedido,
+                total: data.valorTotal, modoEntrega: payload.modoEntrega === 'retirada' ? 'retirada' : 'entrega', status: 'recebido' });
             document.querySelectorAll('[data-prev]').forEach(b => b.disabled = true);
             showToast('Pedido recebido!', 'success');
             return;
@@ -832,7 +936,11 @@ function atualizarTrocoInfo() {
 }
 
 document.getElementById('formPedido').addEventListener('submit', enviarPedido);
-document.getElementById('btnNovoPedido').addEventListener('click', resetarPedido);
+document.getElementById('btnNovoPedido').addEventListener('click', voltarDoAcompanhamento);
+document.getElementById('btnAtualizarAcompanhamento').addEventListener('click', atualizarAcompanhamento);
+document.getElementById('linkAcompanhamento').addEventListener('click', () => {
+    if (pedidoAcompanhado) abrirAcompanhamento(pedidoAcompanhado);
+});
 
 try { localStorage.removeItem('devmiranda_cpf_salvo'); } catch {}
 carregarProdutos();
@@ -1047,3 +1155,4 @@ setInterval(() => {
 
 window.alterarQuantidade = alterarQuantidade;
 window.removerDoCarrinho = removerDoCarrinho;
+restaurarAcompanhamento();
