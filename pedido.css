@@ -2201,3 +2201,53 @@ body:has(#formPedido:not([hidden]) [data-step="1"].active) .toast.show { bottom:
     .product-card .product-acoes button { min-height: 36px; }
     .estabelecimento-info { gap: 9px 16px; }
 }
+
+/* Seu pedido: fotos maiores, menos altura e duas contagens num só cartão. */
+.etapa-carrinho { padding: clamp(12px, 2.8vw, 20px); }
+.etapa-carrinho .section-head { margin-bottom: 12px; }
+.etapa-carrinho .cart-list { gap: 7px; }
+.etapa-carrinho .cart-item,
+.etapa-carrinho .cart-item:hover {
+    grid-template-columns: 64px minmax(0, 1fr) auto 38px;
+    gap: 5px 10px; padding: 8px 10px; border-radius: 13px;
+    animation: none; transform: none; box-shadow: none;
+}
+.etapa-carrinho :is(.cart-item-img, .cart-item-img-placeholder) {
+    width: 64px; height: 64px; border-radius: 9px;
+}
+.etapa-carrinho .cart-item-img { object-fit: contain; }
+.cart-item-info { min-width: 0; overflow-wrap: anywhere; }
+.cart-item-info h3 { color: var(--primary); font-size: .94rem; line-height: 1.25; margin: 0 0 3px; }
+.cart-item-info small { color: var(--muted); line-height: 1.2; display: block; }
+.cart-item-valores { display: flex; align-items: center; justify-content: space-between; gap: 7px 12px; }
+.cart-item-valores .qty-box { gap: 5px; }
+.cart-item-valores .qty-box strong { min-width: 18px; text-align: center; font-size: .87rem; }
+.cart-item-subtotal { color: var(--primary); font-size: .88rem; white-space: nowrap; }
+.etapa-carrinho :is(.qty-btn, .cart-item-remover) { width: 36px; height: 36px; border-radius: 8px; }
+.etapa-carrinho .cart-item-remover { justify-self: end; background: #fff1f1; font-size: 1.1rem; }
+.etapa-carrinho .summary-box { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 7px; margin-top: 11px; }
+.etapa-carrinho .summary-card { padding: 9px 10px; border-radius: 12px; }
+.etapa-carrinho .resumo-contagens { display: grid; grid-template-columns: minmax(0, .7fr) minmax(0, 1.3fr); gap: 5px; }
+.resumo-contagens > div + div { border-inline-start: 1px solid var(--border); padding-inline-start: 7px; }
+.etapa-carrinho .summary-card .label { font-size: .74rem; margin-bottom: 2px; }
+.etapa-carrinho .summary-card .value { font-size: 1rem; line-height: 1.2; }
+.carrinho-observacao { margin-top: 11px; }
+.etapa-carrinho .sticky-actions.dual { flex-direction: row; gap: 8px; }
+@media (max-width: 620px) {
+    .wizard-shell:has(.etapa-carrinho.active) { padding: 0; border: 0; background: none; box-shadow: none; }
+    .etapa-carrinho .cart-item,
+    .etapa-carrinho .cart-item:hover { grid-template-columns: 64px minmax(0, 1fr) 36px; }
+    .etapa-carrinho :is(.cart-item-img, .cart-item-img-placeholder) { grid-area: 1 / 1 / span 2; align-self: center; }
+    .cart-item-info { grid-area: 1 / 2; }
+    .cart-item-valores { grid-area: 2 / 2 / 3 / -1; flex-wrap: wrap; gap: 4px 6px; }
+    .cart-item-remover { grid-area: 1 / 3; align-self: start; }
+}
+
+@media (max-width: 380px) {
+    .etapa-carrinho .cart-item,
+    .etapa-carrinho .cart-item:hover { column-gap: 7px; }
+    .cart-item-valores .qty-box { gap: 3px; }
+    .cart-item-valores .qty-box strong { min-width: 14px; }
+    .etapa-carrinho .qty-btn { width: 34px; }
+    .cart-item-subtotal { font-size: .83rem; line-height: 1.2; }
+}

@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
-    <link rel="stylesheet" href="pedido.css?v=cardapio-compacto-1" />
+    <link rel="stylesheet" href="pedido.css?v=resumo-compacto-1" />
 </head>
 <body>
     <main class="app-shell">
@@ -59,23 +59,25 @@
                 </section>
 
                 <!-- ETAPA 2 — CARRINHO / RESUMO -->
-                <section class="step-card" data-step="2">
+                <section class="step-card etapa-carrinho" data-step="2">
                     <div class="section-head">
                         <h2 id="tituloCarrinho" tabindex="-1">Seu pedido</h2>
-                        <p>Confira os itens, ajuste quantidades e veja o resumo.</p>
+                        <p>Confira os produtos antes de continuar.</p>
                     </div>
 
                     <div id="carrinhoVazio" class="empty-state">Nenhum item foi adicionado ainda.</div>
                     <div id="itensPedido" class="cart-list"></div>
 
                     <div class="summary-box">
-                        <div class="summary-card">
-                            <span class="label">Itens</span>
-                            <span class="value" id="resumoItens">0</span>
-                        </div>
-                        <div class="summary-card">
-                            <span class="label">Quantidade</span>
-                            <span class="value" id="resumoQuantidade">0</span>
+                        <div class="summary-card resumo-contagens">
+                            <div>
+                                <span class="label">Itens</span>
+                                <span class="value" id="resumoItens">0</span>
+                            </div>
+                            <div>
+                                <span class="label">Quantidade</span>
+                                <span class="value" id="resumoQuantidade">0</span>
+                            </div>
                         </div>
                         <div class="summary-card highlight">
                             <span class="label">Total</span>
@@ -83,13 +85,9 @@
                         </div>
                     </div>
 
-                    <div class="form-grid" style="margin-top:14px">
-                        <div class="row two">
-                                                        <div class="form-group">
-                                <label for="observacao">Observação</label>
-                                <input type="text" id="observacao" maxlength="300" placeholder="Observação geral do pedido (opcional)" />
-                            </div>
-                        </div>
+                    <div class="form-group carrinho-observacao">
+                        <label for="observacao">Observação</label>
+                        <input type="text" id="observacao" maxlength="300" placeholder="Alguma observação? (opcional)" />
                     </div>
 
                     <div class="sticky-actions dual">
@@ -386,6 +384,6 @@
     </div>
 
     <script src="config.js"></script>
-    <script src="pedido.js?v=cardapio-compacto-1"></script>
+    <script src="pedido.js?v=resumo-compacto-1"></script>
 </body>
 </html>

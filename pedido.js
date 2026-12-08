@@ -440,24 +440,29 @@ function renderCarrinho() {
     }
     carrinhoVazio.style.display = 'none';
 
-    itensPedido.innerHTML = state.carrinho.map(item => `
-        <div class="cart-item">
+    itensPedido.innerHTML = state.carrinho.map(item => {
+        const nome = escaparHtml(item.nome);
+        const id = Number(item.produtoId);
+        return `
+        <article class="cart-item">
             ${item.imagemUrl
-                ? `<img src="${API_BASE}${escaparHtml(item.imagemUrl)}" alt="${escaparHtml(item.nome)}" class="cart-item-img">`
-                : `<div class="cart-item-img-placeholder">📦</div>`}
-            <div>
-                <h4>${escaparHtml(item.nome)}</h4>
+                ? `<img src="${API_BASE}${escaparHtml(item.imagemUrl)}" alt="" loading="lazy" decoding="async" class="cart-item-img">`
+                : `<div class="cart-item-img-placeholder" aria-hidden="true">📦</div>`}
+            <div class="cart-item-info">
+                <h3>${nome}</h3>
                 <small>${formatCurrency(item.preco)} cada</small>
             </div>
-            <div class="qty-box">
-                <button type="button" class="qty-btn" onclick="alterarQuantidade(${item.produtoId}, -1)">−</button>
-                <strong>${item.quantidade}</strong>
-                <button type="button" class="qty-btn" data-acrescentar-item onclick="alterarQuantidade(${item.produtoId}, 1)"${podeEnviarPedido() ? '' : ' disabled'}>+</button>
+            <div class="cart-item-valores">
+                <div class="qty-box" role="group" aria-label="Quantidade de ${nome}">
+                    <button type="button" class="qty-btn" aria-label="Diminuir quantidade de ${nome}" onclick="alterarQuantidade(${id}, -1)">−</button>
+                    <strong>${item.quantidade}</strong>
+                    <button type="button" class="qty-btn" data-acrescentar-item aria-label="Aumentar quantidade de ${nome}" onclick="alterarQuantidade(${id}, 1)"${podeEnviarPedido() ? '' : ' disabled'}>+</button>
+                </div>
+                <strong class="cart-item-subtotal">${formatCurrency(item.quantidade * item.preco)}</strong>
             </div>
-            <strong>${formatCurrency(item.quantidade * item.preco)}</strong>
-            <button type="button" class="icon-btn" onclick="removerDoCarrinho(${item.produtoId})">✕</button>
-        </div>
-    `).join('');
+            <button type="button" class="icon-btn cart-item-remover" aria-label="Remover ${nome}" onclick="removerDoCarrinho(${id})">×</button>
+        </article>`;
+    }).join('');
 }
 
 /* ===================================================================

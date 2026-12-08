@@ -106,7 +106,7 @@ test('pausa bloqueia cartao, aumento e continuar sem limpar o carrinho', async()
 test('sem a faixa, as seis etapas e a navegacao continuam funcionando',()=>{
  const html=fs.readFileSync(require('node:path').join(__dirname,'pedido.html'),'utf8');
  assert.doesNotMatch(html,/wizard-progress|progress-step/);
- const steps=[...html.matchAll(/class="step-card(?: active)?" data-step="(\d)"/g)].map(m=>({
+ const steps=[...html.matchAll(/class="step-card(?: active| etapa-carrinho)?" data-step="(\d)"/g)].map(m=>({
   dataset:{step:m[1]}, classList:{toggle(_,active){this.active=active;}}
  }));
  assert.deepEqual(steps.map(x=>Number(x.dataset.step)),[1,2,3,4,5,6]);
@@ -315,4 +315,12 @@ test('conserva detalhes consultáveis com pedidos bloqueados e troca Continuar p
  h.selecionar(-1);
  assert.match(h.listaProdutos.innerHTML,/data-detalhes-id="1"[^>]*>Detalhes</);
  assert.doesNotMatch(h.listaProdutos.innerHTML,/data-detalhes-id="1"[^>]* disabled/);
+});
+
+test('Seu pedido reúne os contadores sem juntar o total nem remover as ações', () => {
+ const html=fs.readFileSync(require('node:path').join(__dirname,'pedido.html'),'utf8');
+ const resumo=html.split('data-step="2"')[1].split('data-step="3"')[0];
+ assert.match(resumo,/summary-card resumo-contagens[\s\S]*id="resumoItens"[\s\S]*id="resumoQuantidade"[\s\S]*summary-card highlight[\s\S]*id="resumoTotal"/);
+ assert.match(resumo,/id="observacao"/);
+ assert.match(s,/class="cart-item-valores"[\s\S]*data-acrescentar-item[\s\S]*cart-item-remover/);
 });
