@@ -2,28 +2,31 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Menu Central · Faça seu Pedido</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍽️</text></svg>" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
-    <link rel="stylesheet" href="pedido.css?v=sms-fidelidade-1" />
+    <link rel="stylesheet" href="pedido.css?v=cardapio-compacto-1" />
 </head>
 <body>
     <main class="app-shell">
         <header class="hero">
             <div class="hero-card">
-                <div>
-                    <span class="brand-badge">Menu Central · Cardápio Online</span>
+                <div class="estabelecimento">
+                    <span class="estabelecimento-tipo">Cardápio online</span>
+                    <h1 id="nomeLojaCardapio">Menu Central</h1>
                     <div class="store-status" id="storeStatus" style="opacity:0;transition:opacity .4s">
                         <span class="status-dot"></span>
                         <span class="status-text"></span>
                     </div>
-                    <h1>Faça seu Pedido</h1>
-                    <p>Escolha seus produtos favoritos, informe seu nome e telefone e finalize com a forma de pagamento desejada.</p>
+                    <dl class="estabelecimento-info">
+                        <div><dt>Funcionamento</dt><dd id="horarioLojaCardapio">Consultando horário…</dd></div>
+                        <div><dt>Endereço</dt><dd id="enderecoLojaCardapio">Rua José Lourenço de Andrade, 92</dd></div>
+                        <div><dt>Atendimento</dt><dd>Entrega e retirada</dd></div>
+                    </dl>
                 </div>
-                <div class="hero-icon">🛒</div>
             </div>
         </header>
 
@@ -35,13 +38,13 @@
                 <!-- ETAPA 1 — CARDÁPIO -->
                 <section class="step-card active" data-step="1">
                     <div class="section-head">
-                        <h2>Escolha os produtos</h2>
-                        <p>Pesquise pelo nome e toque para adicionar ao pedido.</p>
+                        <h2>Cardápio</h2>
+                        <p>Busque por nome ou navegue pelas categorias.</p>
                     </div>
 
 
                     <div class="search-box">
-                        <input type="text" id="produtoBusca" placeholder="Buscar produto pelo nome ou descrição..." />
+                        <input type="search" id="produtoBusca" aria-label="Buscar produtos" placeholder="Buscar por nome ou descrição" />
                     </div>
 
                     <div id="categoriasTabs" class="categorias-tabs" role="group" aria-label="Categorias do cardápio"></div>
@@ -53,15 +56,12 @@
                         <div class="skeleton" style="height:72px"></div>
                     </div>
 
-                    <div class="sticky-actions">
-                        <button type="button" class="btn btn-primary" id="btnIrCarrinho" disabled>Continuar</button>
-                    </div>
                 </section>
 
                 <!-- ETAPA 2 — CARRINHO / RESUMO -->
                 <section class="step-card" data-step="2">
                     <div class="section-head">
-                        <h2>Seu pedido</h2>
+                        <h2 id="tituloCarrinho" tabindex="-1">Seu pedido</h2>
                         <p>Confira os itens, ajuste quantidades e veja o resumo.</p>
                     </div>
 
@@ -355,6 +355,20 @@
         </section>
     </main>
 
+    <button type="button" class="carrinho-flutuante" id="btnIrCarrinho" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l2.5 12h11l3-9H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg>
+        <span>Carrinho</span>
+        <strong id="carrinhoFlutuanteTotal" hidden></strong>
+        <span class="carrinho-contagem" id="carrinhoFlutuanteQtd">0</span>
+    </button>
+
+    <dialog class="produto-detalhes" id="produtoDetalhes" aria-labelledby="tituloProdutoDetalhes">
+        <form method="dialog" class="produto-detalhes-fechar"><button type="submit" autofocus aria-label="Fechar detalhes">×</button></form>
+        <h2 id="tituloProdutoDetalhes"></h2>
+        <div id="conteudoProdutoDetalhes"></div>
+        <button type="button" class="btn btn-primary" id="adicionarProdutoDetalhes" disabled>Adicionar ao carrinho</button>
+    </dialog>
+
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
     <footer class="app-footer">
@@ -372,6 +386,6 @@
     </div>
 
     <script src="config.js"></script>
-    <script src="pedido.js?v=sms-fidelidade-1"></script>
+    <script src="pedido.js?v=cardapio-compacto-1"></script>
 </body>
 </html>

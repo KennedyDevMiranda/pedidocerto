@@ -50,6 +50,8 @@ function lerCache(key) {
 
 const FILTRO_OFERTAS = -1;
 const CATALOGO_REFRESH_MS = 60_000;
+let produtoDetalhado = null;
+let detalheEmEnvio = false;
 
 const state = {
     step: 1,
@@ -326,16 +328,22 @@ function renderProdutos() {
                 : `<div class="product-price">${formatCurrency(p.preco)}</div>`;
 
             return `
-            <button type="button" class="product-card${temOferta ? ' product-card--promo' : ''}" data-produto-id="${p.id}"${podeEnviarPedido() ? '' : ' disabled'}>
+            <article class="product-card${temOferta ? ' product-card--promo' : ''}">
                 ${p.imagemUrl
-                    ? `<img src="${API_BASE}${escaparHtml(p.imagemUrl)}" alt="${escaparHtml(p.nome)}" class="product-img">`
-                    : `<div class="product-img-placeholder">📦</div>`}
+                    ? `<img src="${API_BASE}${escaparHtml(p.imagemUrl)}" alt="" loading="lazy" decoding="async" class="product-img">`
+                    : `<div class="product-img-placeholder" aria-hidden="true">📦</div>`}
                 <div class="product-info">
-                    <h3>${escaparHtml(p.nome)}</h3>
-                    <p>${escaparHtml(p.descricao)} · Disponível: ${p.estoque}</p>
+                    <h4>${escaparHtml(p.nome)}</h4>
+                    ${p.descricao ? `<p class="product-descricao">${escaparHtml(p.descricao)}</p>` : ''}
                 </div>
-                ${precoHtml}
-            </button>`;
+                <div class="product-meta">
+                    ${precoHtml}
+                    <div class="product-acoes">
+                    <button type="button" class="product-detalhes" data-detalhes-id="${Number(p.id)}" aria-label="Detalhes de ${escaparHtml(p.nome)}">Detalhes</button>
+                    <button type="button" class="product-adicionar" data-produto-id="${Number(p.id)}" aria-label="Adicionar ${escaparHtml(p.nome)}"${podeEnviarPedido() && p.estoque > 0 ? '' : ' disabled'}>Adicionar</button>
+                    </div>
+                </div>
+            </article>`;
         }).join('');
 
         html += `</div></div>`;
@@ -358,7 +366,7 @@ async function confirmarCarrinhoDisponivel() {
 async function adicionarAoCarrinho(produtoId) {
     if (!await confirmarCarrinhoDisponivel()) return;
     const p = state.produtos.find(x => x.id === produtoId);
-    if (!p) return;
+    if (!p || !(p.estoque > 0)) return false;
 
     const existente = state.carrinho.find(i => i.produtoId === produtoId);
     if (existente) {
@@ -382,7 +390,9 @@ async function adicionarAoCarrinho(produtoId) {
         });
     }
     renderCarrinho();
+    animarCarrinhoFlutuante();
     showToast(`${p.nome} adicionado.`, 'success');
+    return true;
 }
 
 async function alterarQuantidade(produtoId, delta) {
@@ -411,7 +421,13 @@ function getResumo() {
 }
 
 function renderCarrinho() {
-    const { itens, quantidade, total } = getResumo();
+    const { itens, quantidade, subtotal, total } = getResumo();
+    const qtdFlutuante = document.getElementById('carrinhoFlutuanteQtd');
+    const valorFlutuante = document.getElementById('carrinhoFlutuanteTotal');
+    qtdFlutuante.textContent = quantidade;
+    valorFlutuante.textContent = formatCurrency(subtotal);
+    valorFlutuante.hidden = !quantidade;
+    atualizarBloqueioHorario();
 
     document.getElementById('resumoItens').textContent = itens;
     document.getElementById('resumoQuantidade').textContent = quantidade;
@@ -1194,15 +1210,75 @@ function atualizarTotalPagamento() {
         state.taxaEntrega === null ? 'Entrega indisponível' : formatCurrency(state.taxaEntrega);
 }
 
-document.getElementById('listaProdutos').addEventListener('click', (e) => {
-    const card = e.target.closest('[data-produto-id]');
-    if (card) adicionarAoCarrinho(Number(card.dataset.produtoId));
+let animacaoCarrinho;
+function animarCarrinhoFlutuante() {
+    const botao = document.getElementById('btnIrCarrinho');
+    if (!botao.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    animacaoCarrinho?.cancel();
+    animacaoCarrinho = botao.animate(
+        [{transform:'scale(1)'},{transform:'scale(1.065)'},{transform:'scale(1)'}],
+        {duration:320,easing:'ease-out'});
+}
+
+function abrirDetalhesProduto(id) {
+    const p = state.produtos.find(x => x.id === id);
+    if (!p) return;
+    produtoDetalhado = id;
+    const dialogo = document.getElementById('produtoDetalhes');
+    const conteudo = document.getElementById('conteudoProdutoDetalhes');
+    document.getElementById('tituloProdutoDetalhes').textContent = p.nome;
+    const descricao = document.createElement('p');
+    descricao.textContent = p.descricao || 'Sem descrição cadastrada.';
+    const disponibilidade = document.createElement('p');
+    disponibilidade.className = 'produto-detalhes-disponibilidade';
+    disponibilidade.textContent = p.estoque > 0 ? 'Disponível em estoque' : 'Sem estoque';
+    const preco = document.createElement('p');
+    preco.className = 'produto-detalhes-preco';
+    if (ofertaVigente(p)) {
+        const anterior = document.createElement('del');
+        anterior.textContent = formatCurrency(p.preco);
+        preco.append(anterior, ' ', formatCurrency(p.precoPromocional));
+    } else preco.textContent = formatCurrency(p.preco);
+    conteudo.replaceChildren();
+    if (p.imagemUrl) {
+        const imagem = document.createElement('img');
+        imagem.alt = '';
+        imagem.src = API_BASE + p.imagemUrl;
+        conteudo.append(imagem);
+    }
+    conteudo.append(descricao, disponibilidade, preco);
+    atualizarBloqueioHorario();
+    dialogo.showModal();
+}
+
+document.getElementById('produtoDetalhes').addEventListener('close', () => {
+    produtoDetalhado = null;
+});
+document.getElementById('adicionarProdutoDetalhes').addEventListener('click', async () => {
+    if (produtoDetalhado === null || detalheEmEnvio) return;
+    const id = produtoDetalhado;
+    detalheEmEnvio = true;
+    atualizarBloqueioHorario();
+    try {
+        if (await adicionarAoCarrinho(id) && produtoDetalhado === id) document.getElementById('produtoDetalhes').close();
+    } finally {
+        detalheEmEnvio = false;
+        atualizarBloqueioHorario();
+    }
+});
+
+listaProdutos.addEventListener('click', (e) => {
+    const detalhes = e.target.closest('[data-detalhes-id]');
+    if (detalhes) { abrirDetalhesProduto(Number(detalhes.dataset.detalhesId)); return; }
+    const adicionar = e.target.closest('[data-produto-id]');
+    if (adicionar && !adicionar.disabled) void adicionarAoCarrinho(Number(adicionar.dataset.produtoId));
 });
 
 document.getElementById('btnIrCarrinho').addEventListener('click', async () => {
-    if (!await confirmarCarrinhoDisponivel()) return;
-    if (!state.carrinho.length) { showToast('Selecione pelo menos um produto.', 'error'); return; }
+    if (!state.carrinho.length || !await confirmarCarrinhoDisponivel() ||
+        state.step !== 1 || document.getElementById('formPedido').hidden) return;
     irParaEtapa(2);
+    document.getElementById('tituloCarrinho').focus({preventScroll:true});
 });
 
 document.querySelectorAll('[data-next]').forEach(btn => {
@@ -1324,10 +1400,14 @@ function atualizarBloqueioHorario() {
     const aviso = document.getElementById('avisoForaHorario');
     const bloqueado = !podeEnviarPedido();
     const verCarrinho = document.getElementById('btnIrCarrinho');
-    if (verCarrinho) verCarrinho.disabled = bloqueado;
+    if (verCarrinho) verCarrinho.disabled = bloqueado || !state.carrinho.length;
     document.querySelectorAll('#listaProdutos [data-produto-id], [data-acrescentar-item]').forEach(c => {
-        c.disabled = bloqueado;
+        const id = c.dataset?.produtoId;
+        c.disabled = bloqueado || (id !== undefined && !state.produtos.some(p => p.id === Number(id) && p.estoque > 0));
     });
+    const detalhe = document.getElementById('adicionarProdutoDetalhes');
+    if (detalhe) detalhe.disabled = bloqueado || detalheEmEnvio ||
+        !state.produtos.some(p => p.id === produtoDetalhado && p.estoque > 0);
 
     let rotulo = 'Verificando disponibilidade…';
     let mensagem = '';
@@ -1391,17 +1471,27 @@ function interpretarStatusLoja(dados) {
 
 function aplicarInformacoesDeLoja(dados) {
     state.horarioTexto = '';
-    if (!dados || typeof dados !== 'object') return;
+    dados = dados && typeof dados === 'object' ? dados : {};
+    const nome = document.getElementById('nomeLojaCardapio');
+    if (nome && typeof dados.nomeLoja === 'string' && dados.nomeLoja.trim()) nome.textContent = dados.nomeLoja.trim();
     if (typeof dados.enderecoLoja === 'string' && dados.enderecoLoja) {
         state.enderecoLoja = dados.enderecoLoja;
         const texto = document.getElementById('enderecoLojaTexto');
         if (texto) { texto.textContent = dados.enderecoLoja; texto.style.opacity = '1'; }
+        const endereco = document.getElementById('enderecoLojaCardapio');
+        if (endereco) endereco.textContent = dados.enderecoLoja;
     }
-    if (dados.diaAberto && typeof dados.horaAbertura === 'string' &&
-        typeof dados.horaFechamento === 'string' && dados.horaAbertura && dados.horaFechamento) {
-        const diaSeguinte = dados.horaFechamento <= dados.horaAbertura ? ' (dia seguinte)' : '';
-        state.horarioTexto = dados.horaAbertura + ' às ' + dados.horaFechamento + diaSeguinte;
+    const abertura = dados.horaAbertura;
+    const fechamento = dados.horaFechamento;
+    const horaValida = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+    if (dados.diaAberto === true && horaValida.test(abertura) && (horaValida.test(fechamento) || fechamento === '24:00')) {
+        const diaSeguinte = fechamento <= abertura || fechamento === '24:00';
+        state.horarioTexto = abertura === '00:00' && fechamento === '24:00' ? '24 horas'
+            : abertura + ' às ' + (fechamento === '24:00' ? '00:00' : fechamento) + (diaSeguinte ? ' (dia seguinte)' : '');
     }
+    const horario = document.getElementById('horarioLojaCardapio');
+    if (horario) horario.textContent = state.horarioTexto ||
+        (dados.diaAberto === false ? 'Sem atendimento neste dia' : 'Horário não informado');
 }
 
 function atualizarIndicadorLoja() {

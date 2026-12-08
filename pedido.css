@@ -2121,3 +2121,83 @@ body {
 
 #fidelidadeSmsPedido { border-top:1px solid #ddd; padding-top:1rem; margin-top:1rem }
 #codigoSmsPedido { padding:.6rem; max-width:12rem }
+
+/* Cardápio compacto, informações da loja e carrinho de acesso rápido */
+.hero .hero-card { padding: clamp(16px, 3vw, 26px); }
+.estabelecimento { width: 100%; min-width: 0; }
+.estabelecimento-tipo { color: #cfe3ff; font-size: .72rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+.estabelecimento h1 { margin: 5px 0 3px; overflow-wrap: anywhere; }
+.estabelecimento .store-status { margin: 3px 0 0; }
+.estabelecimento-info { display: flex; gap: 12px 26px; flex-wrap: wrap; margin: 13px 0 0; padding-top: 12px; border-top: 1px solid #ffffff38; }
+.estabelecimento-info dt { font-size: .72rem; color: #cfe3ff; margin-bottom: 3px; }
+.estabelecimento-info dd { font-size: .85rem; font-weight: 600; line-height: 1.4; margin: 0; overflow-wrap: anywhere; }
+#formPedido [data-step="1"] { padding: clamp(12px, 2.8vw, 22px); }
+#formPedido [data-step="1"] .section-head { margin-bottom: 12px; }
+.products-list { max-height: none; overflow: visible; padding: 0; margin-top: 7px; gap: 6px; }
+.categoria-produtos { gap: 7px; }
+.categoria-grupo { min-width: 0; }
+.categoria-titulo { margin-bottom: 7px; }
+.product-card, .product-card:hover, .product-card:active {
+    grid-template: auto auto / 48px minmax(0, 1fr) auto;
+    align-items: center; padding: 9px 10px; gap: 7px 10px;
+    border-radius: 13px; cursor: default; animation: none;
+    transform: none; box-shadow: none;
+}
+.product-card :is(.product-img, .product-img-placeholder) {
+    grid-area: 1 / 1 / span 2; align-self: center; width: 48px; height: 48px; border-radius: 9px; font-size: 1.25rem;
+}
+.product-card .product-info { grid-area: 1 / 2; overflow: visible; }
+.product-card h4 { margin: 0 0 2px; color: var(--primary); font-size: .92rem; line-height: 1.24; overflow-wrap: anywhere; }
+.product-card .product-descricao {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    overflow: hidden; overflow-wrap: anywhere; font-size: .8rem; line-height: 1.32;
+}
+.product-meta { display: contents; }
+.product-card :is(.product-price, .product-price-wrap) { grid-area: 2 / 2; display: flex; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 3px 6px; margin: 0; font-size: .9rem; }
+.product-card .product-acoes { grid-area: 1 / 3 / span 2; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.product-acoes button {
+    min-height: 40px; padding: 0 10px; border: 1px solid #d1def1; border-radius: 8px;
+    font: inherit; font-size: .78rem; font-weight: 700; color: #123a6f; background: #fff; cursor: pointer;
+}
+.product-acoes button:hover:not(:disabled) { border-color: #245ab0; }
+.product-acoes button.product-adicionar { background: #164a9b; border-color: #164a9b; color: #fff; }
+.product-acoes button.product-adicionar:hover:not(:disabled) { background: #0f3675; }
+.product-acoes button:disabled { background: #e8eef6; border-color: #e0e8f3; color: #54657f; cursor: not-allowed; }
+.produto-detalhes {
+    box-sizing: border-box; width: min(440px, calc(100% - 28px)); max-height: calc(100dvh - 28px);
+    margin: auto; padding: 21px; border: 1px solid #d5e0ef; border-radius: 20px; background: #fff;
+    color: var(--primary); box-shadow: 0 24px 70px #0718344d; overflow: auto; overflow-wrap: anywhere;
+}
+.produto-detalhes::backdrop { background: #081a33a3; }
+.produto-detalhes h2 { font-size: 1.25rem; line-height: 1.25; margin: 0 44px 12px 0; }
+.produto-detalhes p { margin: 0 0 10px; line-height: 1.45; white-space: pre-line; }
+.produto-detalhes img { display: block; max-width: 100%; max-height: 210px; object-fit: contain; margin: 0 auto 14px; border-radius: 10px; }
+.produto-detalhes .produto-detalhes-disponibilidade { color: var(--muted); font-size: .85rem; }
+.produto-detalhes .produto-detalhes-preco { font-weight: 800; }
+.produto-detalhes del { color: var(--muted); font-weight: 500; margin-right: 5px; }
+.produto-detalhes-fechar { position: absolute; top: 10px; right: 10px; }
+.produto-detalhes-fechar button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: #edf3ff; color: #123a6f; cursor: pointer; font-size: 1.3rem; }
+#formPedido:not([hidden]):has([data-step="1"].active) { padding-bottom: 60px; }
+.carrinho-flutuante {
+    display: none; position: fixed; z-index: 850;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px)); right: max(14px, calc((100vw - 900px) / 2));
+    align-items: center; gap: 9px; min-height: 50px; padding: 8px 13px;
+    border: 1px solid #4375ba; border-radius: 999px; box-shadow: 0 9px 28px #0c347876;
+    background: #153f80; color: #fff; font: inherit; font-size: .84rem; font-weight: 700; cursor: pointer;
+}
+body:has(#formPedido:not([hidden]) [data-step="1"].active) .carrinho-flutuante { display: flex; }
+body:has(.offline-banner.visible) .carrinho-flutuante:disabled { display: none !important; }
+.carrinho-flutuante:disabled { background: #45648f; cursor: not-allowed; }
+.carrinho-flutuante:not(:disabled):hover { background: #0e3269; }
+.carrinho-contagem { min-width: 24px; padding: 3px 5px; border-radius: 999px; background: #e8f2ff; color: #103971; text-align: center; }
+#carrinhoFlutuanteTotal { border-left: 1px solid #ffffff59; padding-left: 9px; white-space: nowrap; }
+body:has(#formPedido:not([hidden]) [data-step="1"].active) .toast.show { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 620px) {
+    .wizard-shell:has([data-step="1"].active) { padding: 0; border: 0; background: none; box-shadow: none; }
+    .product-card, .product-card:hover, .product-card:active { grid-template: auto auto / 43px minmax(0, 1fr); }
+    .product-card :is(.product-img, .product-img-placeholder) { grid-area: 1 / 1; width: 43px; height: 43px; }
+    .product-card .product-meta { display: flex; grid-area: 2 / 1 / 3 / -1; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+    .product-card .product-acoes { margin-left: auto; flex-wrap: nowrap; }
+    .product-card .product-acoes button { min-height: 36px; }
+    .estabelecimento-info { gap: 9px 16px; }
+}

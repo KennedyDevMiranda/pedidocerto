@@ -10,7 +10,7 @@ function harness(){
  AbortController,setTimeout:()=>0,clearTimeout:()=>{},document:{getElementById:id=>nodes[id]||null,querySelectorAll:()=>[card,plus]},
  lerCache:k=>ctx.fixtureCache[k],salvarCache:()=>{},
  CACHE_KEYS:{status:'status',produtos:'produtos'},ENDPOINTS:{criarPedido:'/pedidos'},
- carregarProdutos:()=>{calls.products++},carregarCategorias:()=>{calls.categories++},renderProdutos:()=>{},
+ carregarProdutos:()=>{calls.products++},carregarCategorias:()=>{calls.categories++},renderProdutos:()=>{},animarCarrinhoFlutuante:()=>{},
  abrirAcompanhamento:p=>{ctx.acompanhado=p;},memoriaEnderecoDoPedido:()=>null,lembrarEnderecoAposPedido:()=>{},
  montarPayload:()=>({...ctx.payload}),formatCurrency:String,preencherRevisao:()=>{},showToast:()=>{},renderCarrinho:()=>{},
  fetch:async (url,opts)=>{
@@ -157,7 +157,7 @@ test('Ofertas reune apenas promocoes vigentes com estoque, sem tirar os produtos
  assert.match(h.listaProdutos.innerHTML,/Cafe/);
  assert.match(h.listaProdutos.innerHTML,/product-price-old/);
  assert.match(h.listaProdutos.innerHTML,/product-price-new/);
- assert.match(h.listaProdutos.innerHTML,/data-produto-id="1" disabled/);
+ assert.match(h.listaProdutos.innerHTML,/data-produto-id="1"[^>]* disabled/);
  assert.doesNotMatch(h.listaProdutos.innerHTML,/Sanduiche|Suco sem saldo|Desconto invalido/);
  assert.equal(h.tabs.botoes.find(b=>b.dataset.catId==='-1').pressed,'true');
  h.selecionar(1);assert.match(h.listaProdutos.innerHTML,/Cafe/);
@@ -303,4 +303,16 @@ test('SMS so envia por clique confirmado e mostra saldo apos confirmar codigo', 
  ctx.exibirParticipacao(pedido,{podeVerificarSms:false});
  assert.equal(node('fidelidadeSmsPedido').hidden,true);
  assert.equal(node('avisoSmsPedido').textContent,'');
+});
+
+test('conserva detalhes consultáveis com pedidos bloqueados e troca Continuar pelo carrinho', async () => {
+ const html=fs.readFileSync(require('node:path').join(__dirname,'pedido.html'),'utf8');
+ const menu=html.split('data-step="1"')[1].split('data-step="2"')[0];
+ assert.doesNotMatch(menu,/>Continuar</);
+ assert.match(html,/class="carrinho-flutuante" id="btnIrCarrinho"/);
+ assert.match(html,/<dialog[^>]*id="produtoDetalhes"/);
+ const h=harnessOfertas();await h.carregar();
+ h.selecionar(-1);
+ assert.match(h.listaProdutos.innerHTML,/data-detalhes-id="1"[^>]*>Detalhes</);
+ assert.doesNotMatch(h.listaProdutos.innerHTML,/data-detalhes-id="1"[^>]* disabled/);
 });
