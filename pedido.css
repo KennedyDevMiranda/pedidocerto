@@ -340,6 +340,18 @@ body {
     transition: all .25s ease;
 }
 
+.cat-tab--ofertas:not(.active) {
+    border-color: #e7b55f;
+    background: #fff5e4;
+    color: #713b0a;
+    font-weight: 700;
+}
+
+.cat-tab:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
 .cat-tab:hover {
     border-color: var(--accent);
     color: var(--accent);

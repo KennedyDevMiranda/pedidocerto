@@ -45,11 +45,17 @@ function lerCache(key) {
 
 /* ---------- Estado global ---------- */
 
+const FILTRO_OFERTAS = -1;
+const CATALOGO_REFRESH_MS = 60_000;
+
 const state = {
     step: 1,
     produtos: [],
     categorias: [],
     categoriaFiltro: 0, // 0 = Todas
+    catalogoVerificado: false,
+    totalOfertasCatalogo: 0,
+    catalogoBusca: '',
     carrinho: [],
     sistemaOnline: null,
     pedidoEmEnvio: false,
@@ -159,23 +165,39 @@ function onlyDigits(value) {
     }
 })();
 
+let ultimaConsultaCatalogo = 0;
 async function carregarProdutos(busca = '') {
+    const consulta = ++ultimaConsultaCatalogo;
     try {
-        const resp = await fetch(ENDPOINTS.listarProdutos(busca));
+        const resp = await fetch(ENDPOINTS.listarProdutos(busca), { cache: 'no-store' });
         if (!resp.ok) throw new Error();
         const dados = await resp.json();
-        state.produtos = Array.isArray(dados) ? dados : [];
-        if (!busca) salvarCache(CACHE_KEYS.produtos, state.produtos);
-        renderProdutos();
-    } catch {
-        // Tentar cache local
+        if (!Array.isArray(dados)) throw new Error();
+        if (consulta !== ultimaConsultaCatalogo || busca !== produtoBusca.value.trim()) return;
+        const mudou = !state.catalogoVerificado || busca !== state.catalogoBusca ||
+            JSON.stringify(dados) !== JSON.stringify(state.produtos);
+        state.catalogoVerificado = true;
+        state.catalogoBusca = busca;
+        state.produtos = dados;
         if (!busca) {
-            const cached = lerCache(CACHE_KEYS.produtos);
-            if (cached && cached.length) {
-                state.produtos = cached;
-                renderProdutos();
-                return;
-            }
+            state.totalOfertasCatalogo = dados.filter(ofertaVigente).length;
+            salvarCache(CACHE_KEYS.produtos, dados);
+        }
+        if (mudou) {
+            renderCategoriasTabs();
+            renderProdutos();
+        }
+    } catch {
+        if (consulta !== ultimaConsultaCatalogo || busca !== produtoBusca.value.trim()) return;
+        state.catalogoVerificado = false;
+        state.catalogoBusca = busca;
+        // Sem dados recentes, o catálogo em cache não anuncia preços promocionais.
+        const cached = !busca ? lerCache(CACHE_KEYS.produtos) : null;
+        state.produtos = Array.isArray(cached) ? cached : [];
+        renderCategoriasTabs();
+        if (Array.isArray(cached) && cached.length) {
+            renderProdutos();
+            return;
         }
         listaProdutos.innerHTML = '<div class="empty-state">Não foi possível carregar o cardápio.</div>';
     }
@@ -205,45 +227,64 @@ async function carregarCategorias() {
     renderCategoriasTabs();
 }
 
+function ofertaVigente(p) {
+    return state.catalogoVerificado && p.ofertaAtiva === true && p.estoque > 0 &&
+        Number.isFinite(p.preco) && Number.isFinite(p.precoPromocional) &&
+        p.precoPromocional > 0 && p.precoPromocional < p.preco;
+}
+
 function renderCategoriasTabs() {
     const container = document.getElementById('categoriasTabs');
     if (!container) return;
 
-    const cats = state.categorias.filter(c => c.totalProdutos > 0);
-    if (!cats.length) {
+    const cats = state.categorias.filter(c => Number.isSafeInteger(c.id) && c.id > 0 && c.totalProdutos > 0);
+    const ofertas = state.produtos.filter(ofertaVigente).length;
+    // Durante a busca, mantenha a aba acessivel mesmo sem correspondencias.
+    const exibirOfertas = state.categoriaFiltro === FILTRO_OFERTAS || ofertas > 0 ||
+        (state.catalogoVerificado && state.catalogoBusca && state.totalOfertasCatalogo > 0);
+    if (!cats.length && !exibirOfertas) {
         container.innerHTML = '';
         return;
     }
 
-    let html = `<button type="button" class="cat-tab${state.categoriaFiltro === 0 ? ' active' : ''}" data-cat-id="0">Todas</button>`;
-    cats.forEach(c => {
-        html += `<button type="button" class="cat-tab${state.categoriaFiltro === c.id ? ' active' : ''}" data-cat-id="${c.id}">${escaparHtml(c.nome)} <span class="cat-count">${c.totalProdutos}</span></button>`;
-    });
-    container.innerHTML = html;
+    const aba = (id, rotulo, contagem = null, destaque = '') => {
+        const ativa = state.categoriaFiltro === id;
+        const badge = Number.isSafeInteger(contagem) ? ` <span class="cat-count">${contagem}</span>` : '';
+        return `<button type="button" class="cat-tab${destaque}${ativa ? ' active' : ''}" data-cat-id="${id}" aria-pressed="${ativa}" aria-controls="listaProdutos">${rotulo}${badge}</button>`;
+    };
+    const foco = document.activeElement;
+    const focoId = foco?.parentElement === container ? foco.dataset.catId : undefined;
+    container.innerHTML = aba(0, 'Todas') +
+        (exibirOfertas ? aba(FILTRO_OFERTAS, 'Ofertas', ofertas, ' cat-tab--ofertas') : '') +
+        cats.map(c => aba(c.id, escaparHtml(c.nome), c.totalProdutos)).join('');
 
-    container.querySelectorAll('.cat-tab').forEach(btn => {
+    const botoes = Array.from(container.querySelectorAll('.cat-tab'));
+    if (focoId !== undefined) (botoes.find(btn => btn.dataset.catId === focoId) ?? botoes[0])?.focus({ preventScroll: true });
+    botoes.forEach(btn => {
         btn.addEventListener('click', () => {
-            state.categoriaFiltro = parseInt(btn.dataset.catId);
-            container.querySelectorAll('.cat-tab').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
+            state.categoriaFiltro = Number(btn.dataset.catId);
+            botoes.forEach(b => {
+                b.classList.toggle('active', b === btn);
+                b.setAttribute('aria-pressed', String(b === btn));
+            });
             renderProdutos();
         });
     });
 }
 
 function renderProdutos() {
-    if (!state.produtos.length) {
-        listaProdutos.innerHTML = '<div class="empty-state">Nenhum produto encontrado.</div>';
-        return;
-    }
-
-    // Filtrar por categoria se selecionada
-    const filtrados = state.categoriaFiltro > 0
-        ? state.produtos.filter(p => p.categoriaId === state.categoriaFiltro)
-        : state.produtos;
+    const somenteOfertas = state.categoriaFiltro === FILTRO_OFERTAS;
+    const filtrados = somenteOfertas
+        ? state.produtos.filter(ofertaVigente)
+        : state.categoriaFiltro > 0
+            ? state.produtos.filter(p => p.categoriaId === state.categoriaFiltro)
+            : state.produtos;
 
     if (!filtrados.length) {
-        listaProdutos.innerHTML = '<div class="empty-state">Nenhum produto nesta categoria.</div>';
+        const mensagem = somenteOfertas
+            ? (state.catalogoBusca ? 'Nenhuma oferta encontrada nessa busca.' : 'Nenhuma oferta ativa no momento.')
+            : (state.produtos.length ? 'Nenhum produto nesta categoria.' : 'Nenhum produto encontrado.');
+        listaProdutos.innerHTML = `<div class="empty-state">${mensagem}</div>`;
         return;
     }
 
@@ -268,7 +309,7 @@ function renderProdutos() {
             <div class="categoria-produtos">`;
 
         html += grupos[cat].map(p => {
-            const temOferta = p.ofertaAtiva && p.precoPromocional > 0;
+            const temOferta = ofertaVigente(p);
             const precoExibido = temOferta ? p.precoPromocional : p.preco;
             const badgeOferta = temOferta && p.tipoOfertaNome
                 ? `<span class="offer-badge">${escaparHtml(p.tipoOfertaNome)}</span>` : '';
@@ -277,7 +318,7 @@ function renderProdutos() {
                        ${badgeOferta}
                        <span class="product-price-old">${formatCurrency(p.preco)}</span>
                        <span class="product-price-new">${formatCurrency(precoExibido)}</span>
-                       <span class="product-discount-badge">-${p.percentualDesconto}%</span>
+                       ${Number.isFinite(p.percentualDesconto) && p.percentualDesconto > 0 ? `<span class="product-discount-badge">-${p.percentualDesconto}%</span>` : ''}
                    </div>`
                 : `<div class="product-price">${formatCurrency(p.preco)}</div>`;
 
@@ -324,7 +365,8 @@ async function adicionarAoCarrinho(produtoId) {
         }
         existente.quantidade += 1;
     } else {
-        const precoEfetivo = (p.ofertaAtiva && p.precoPromocional > 0) ? p.precoPromocional : p.preco;
+        const temOferta = ofertaVigente(p);
+        const precoEfetivo = temOferta ? p.precoPromocional : p.preco;
         state.carrinho.push({
             produtoId: p.id,
             nome: p.nome,
@@ -332,7 +374,7 @@ async function adicionarAoCarrinho(produtoId) {
             precoOriginal: p.preco,
             estoque: p.estoque,
             imagemUrl: p.imagemUrl || '',
-            ofertaAtiva: p.ofertaAtiva || false,
+            ofertaAtiva: temOferta,
             quantidade: 1
         });
     }
@@ -968,7 +1010,7 @@ async function consultarStatusLoja() {
         state.mensagemLoja = typeof dados.mensagem === 'string' ? dados.mensagem : '';
         aplicarInformacoesDeLoja(dados);
         if (estavaOffline) {
-            carregarProdutos();
+            carregarProdutos(produtoBusca.value.trim());
             carregarCategorias();
         }
     } catch {
@@ -999,6 +1041,9 @@ async function consultarStatusLoja() {
 atualizarBloqueioHorario();
 verificarStatusLoja();
 setInterval(verificarStatusLoja, STORE_STATUS_INTERVAL);
+setInterval(() => {
+    if (!document.hidden && state.step === 1) carregarProdutos(produtoBusca.value.trim());
+}, CATALOGO_REFRESH_MS);
 
 window.alterarQuantidade = alterarQuantidade;
 window.removerDoCarrinho = removerDoCarrinho;

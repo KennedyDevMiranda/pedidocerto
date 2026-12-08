@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
-    <link rel="stylesheet" href="pedido.css" />
+    <link rel="stylesheet" href="pedido.css?v=ofertas-1" />
 </head>
 <body>
     <main class="app-shell">
@@ -44,7 +44,7 @@
                         <input type="text" id="produtoBusca" placeholder="Buscar produto pelo nome ou descrição..." />
                     </div>
 
-                    <div id="categoriasTabs" class="categorias-tabs"></div>
+                    <div id="categoriasTabs" class="categorias-tabs" role="group" aria-label="Categorias do cardápio"></div>
 
                     <div class="products-list" id="listaProdutos">
                         <div class="skeleton" style="height:72px;margin-bottom:10px"></div>
@@ -313,6 +313,6 @@
     </div>
 
     <script src="config.js"></script>
-    <script src="pedido.js"></script>
+    <script src="pedido.js?v=ofertas-1"></script>
 </body>
 </html>

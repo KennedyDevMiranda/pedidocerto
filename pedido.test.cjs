@@ -6,7 +6,7 @@ function harness(){
  const nodes={btnIrCarrinho:{disabled:undefined},reciboConvidado:{hidden:true},btnNovoPedido:{hidden:true},btnEnviar:{disabled:undefined},avisoForaHorario:{style:{}},storeStatus:{style:{},querySelector:()=>({})}};
  const card={disabled:undefined}; const plus={disabled:undefined};
  const calls={post:0,bodies:[],status:0,categories:0,products:0};
- const ctx={crypto:require('node:crypto').webcrypto,apiStatus:{aberta:true,checkoutConvidado:true}, payload:{nome:'Teste',telefone:'27900000000',totalEsperado:11,modoEntrega:'retirada'},fixtureCache:{status:{estado:'aberta',aceitaPedidos:true}, produtos:[{id:1}]},API_BASE:'http://fixture.invalid',
+ const ctx={produtoBusca:{value:''},ofertaVigente:()=>false,crypto:require('node:crypto').webcrypto,apiStatus:{aberta:true,checkoutConvidado:true}, payload:{nome:'Teste',telefone:'27900000000',totalEsperado:11,modoEntrega:'retirada'},fixtureCache:{status:{estado:'aberta',aceitaPedidos:true}, produtos:[{id:1}]},API_BASE:'http://fixture.invalid',
  AbortController,setTimeout:()=>0,clearTimeout:()=>{},document:{getElementById:id=>nodes[id]||null,querySelectorAll:()=>[card,plus]},
  lerCache:k=>ctx.fixtureCache[k],salvarCache:()=>{},
  CACHE_KEYS:{status:'status',produtos:'produtos'},ENDPOINTS:{criarPedido:'/pedidos'},
@@ -120,4 +120,64 @@ test('sem a faixa, as seis etapas e a navegacao continuam funcionando',()=>{
   assert.deepEqual(steps.filter(x=>x.classList.active).map(x=>Number(x.dataset.step)),[etapa]);
  }
  assert.deepEqual(chamadas,[4,5,6,5]);
+});
+
+function harnessOfertas() {
+ const listaProdutos={innerHTML:''};
+ const tabs={_html:'',botoes:[],get innerHTML(){return this._html;},set innerHTML(html){
+  this._html=html;
+  this.botoes=[...html.matchAll(/<button[^>]+data-cat-id="(-?\d+)" aria-pressed="(true|false)"/g)].map(m=>({
+   dataset:{catId:m[1]},pressed:m[2], classList:{toggle(){}},focus(){},
+   addEventListener(_,fn){this.click=fn;},setAttribute(_,value){this.pressed=value;}
+  }));
+ },querySelectorAll(){return this.botoes;}};
+ const produtos=[
+  {id:1,nome:'Cafe',categoriaId:1,categoriaNome:'Bebidas',preco:12,precoPromocional:8,ofertaAtiva:true,estoque:3,percentualDesconto:33},
+  {id:2,nome:'Sanduiche',categoriaId:2,categoriaNome:'Lanches',preco:20,precoPromocional:15,ofertaAtiva:false,estoque:2},
+  {id:3,nome:'Suco sem saldo',categoriaId:1,categoriaNome:'Bebidas',preco:10,precoPromocional:5,ofertaAtiva:true,estoque:0},
+  {id:4,nome:'Desconto invalido',categoriaId:1,categoriaNome:'Bebidas',preco:9,precoPromocional:10,ofertaAtiva:true,estoque:2}
+ ];
+ const ctx=vm.createContext({produtos,state:{produtos:[],categorias:[{id:1,nome:'Bebidas',totalProdutos:3},{id:2,nome:'Lanches',totalProdutos:1}],
+  categoriaFiltro:0,catalogoVerificado:false,catalogoBusca:'',totalOfertasCatalogo:0},
+  listaProdutos,produtoBusca:{value:''},document:{getElementById:()=>tabs},FILTRO_OFERTAS:-1,
+  escaparHtml:String,formatCurrency:String,podeEnviarPedido:()=>false,API_BASE:'',
+  CACHE_KEYS:{produtos:'p'},lerCache:()=>produtos,salvarCache:()=>{},ENDPOINTS:{listarProdutos:q=>q},
+  fetch:async q=>({ok:!ctx.offline,json:async()=>q?produtos.filter(p=>p.nome===q):produtos})
+ });
+ vm.runInContext(grab('let ultimaConsultaCatalogo', 'let buscaTimeout')+'\n'+
+  grab('function ofertaVigente(', 'async function confirmarCarrinhoDisponivel()'),ctx);
+ return {ctx,listaProdutos,tabs,produtos,selecionar:id=>tabs.botoes.find(b=>b.dataset.catId===String(id)).click(),
+  carregar:async (q='')=>{ctx.produtoBusca.value=q;await ctx.carregarProdutos(q);}};
+}
+test('Ofertas reune apenas promocoes vigentes com estoque, sem tirar os produtos das categorias',async()=>{
+ const h=harnessOfertas();await h.carregar();
+ assert.match(h.tabs.innerHTML,/Ofertas <span class="cat-count">1/);
+ h.selecionar(-1);
+ assert.match(h.listaProdutos.innerHTML,/Cafe/);
+ assert.match(h.listaProdutos.innerHTML,/product-price-old/);
+ assert.match(h.listaProdutos.innerHTML,/product-price-new/);
+ assert.match(h.listaProdutos.innerHTML,/data-produto-id="1" disabled/);
+ assert.doesNotMatch(h.listaProdutos.innerHTML,/Sanduiche|Suco sem saldo|Desconto invalido/);
+ assert.equal(h.tabs.botoes.find(b=>b.dataset.catId==='-1').pressed,'true');
+ h.selecionar(1);assert.match(h.listaProdutos.innerHTML,/Cafe/);
+ h.selecionar(0);assert.match(h.listaProdutos.innerHTML,/Sanduiche/);
+});
+test('buscar em Ofertas nao apaga a selecao e o cache nao anuncia promocoes',async()=>{
+ const h=harnessOfertas();await h.carregar();h.selecionar(-1);await h.carregar('Sanduiche');
+ assert.equal(h.ctx.state.categoriaFiltro,-1);assert.match(h.tabs.innerHTML,/Ofertas <span class="cat-count">0/);
+ assert.match(h.listaProdutos.innerHTML,/Nenhuma oferta encontrada/);
+ await h.carregar('Cafe');assert.match(h.listaProdutos.innerHTML,/Cafe/);
+ h.ctx.offline=true;await h.carregar();assert.match(h.listaProdutos.innerHTML,/Nenhuma oferta ativa/);
+ h.selecionar(0);assert.match(h.listaProdutos.innerHTML,/Cafe/);
+ assert.doesNotMatch(h.listaProdutos.innerHTML,/product-price-old/);
+ h.ctx.offline=false;h.produtos[0].ofertaAtiva=false;await h.carregar();
+ assert.doesNotMatch(h.tabs.innerHTML,/>Ofertas /);
+});
+test('consulta antiga que termina depois nao substitui o resultado de busca',async()=>{
+ const h=harnessOfertas();const fetch=h.ctx.fetch;let concluir;
+ h.ctx.fetch=q=>q?fetch(q):new Promise(r=>{concluir=r;});
+ const inicial=h.carregar();await h.carregar('Sanduiche');
+ concluir({ok:true,json:async()=>h.produtos});await inicial;
+ assert.match(h.listaProdutos.innerHTML,/Sanduiche/);
+ assert.doesNotMatch(h.listaProdutos.innerHTML,/Cafe/);
 });
