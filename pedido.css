@@ -1754,6 +1754,11 @@ body {
     border-top: 1px solid var(--border);
 }
 
+.app-footer .site-nav {
+    max-width: 888px;
+    margin: 0 auto;
+}
+
 .app-footer strong {
     color: var(--primary);
     font-weight: 700;
