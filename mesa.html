@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#102945">
+  <title>Pedido na mesa | Menu Central</title>
+  <link rel="stylesheet" href="/mesa.css?v=1">
+  <script defer src="/config.js"></script>
+  <script defer src="/mesa.js?v=1"></script>
+</head>
+<body>
+<header><div class="shell head"><p class="eyebrow">MENU CENTRAL</p><h1>Pedido na mesa</h1><p id="mesaNome" hidden></p></div></header>
+<main class="shell">
+  <p id="aviso" class="notice" role="status" aria-live="polite" hidden></p>
+  <section id="entrada" class="sheet" aria-labelledby="tituloEntrada">
+    <h2 id="tituloEntrada">Abra o cardápio da sua mesa</h2>
+    <p id="estadoEntrada">Leia o QR Code que está na mesa.</p>
+    <form id="formPin" hidden>
+      <label for="pin">Código da mesa</label>
+      <div class="inline">
+        <input id="pin" type="text" autocomplete="off" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" required>
+        <button id="entrar" type="submit">Entrar</button>
+      </div>
+    </form>
+    <button id="tentarEntrada" type="button" class="secondary" hidden>Tentar novamente</button>
+  </section>
+  <section id="areaMesa" hidden>
+    <nav class="tabs" aria-label="Pedido na mesa">
+      <button id="abaCardapio" type="button" aria-pressed="true">Cardápio</button>
+      <button id="abaPedidos" type="button" aria-pressed="false">Meus pedidos</button>
+    </nav>
+    <section id="cardapio" aria-labelledby="tituloCardapio">
+      <h2 id="tituloCardapio">Cardápio</h2>
+      <label for="busca">Buscar no cardápio</label>
+      <input type="search" id="busca" placeholder="Ex.: bife, suco">
+      <div id="categorias" class="chips" aria-label="Categorias"></div>
+      <p id="estadoCatalogo" role="status"></p>
+      <button id="recarregar" type="button" class="secondary" hidden>Recarregar cardápio</button>
+      <div id="produtos" class="products"></div>
+      <section id="carrinho" class="sheet" aria-labelledby="tituloCarrinho">
+        <h2 id="tituloCarrinho" tabindex="-1">Seu carrinho</h2>
+        <ul id="itens"></ul>
+        <p id="total" class="total"></p>
+        <form id="formPedido">
+          <label for="notaPedido">Observação do pedido (opcional)</label>
+          <textarea id="notaPedido" maxlength="250" rows="2" placeholder="Ex.: trazer os pratos juntos"></textarea>
+          <button id="enviarPedido" type="submit" disabled>Enviar à cozinha</button>
+        </form>
+      </section>
+    </section>
+    <section id="pedidos" aria-labelledby="tituloPedidos" hidden>
+      <div class="row"><h2 id="tituloPedidos" tabindex="-1">Meus pedidos</h2><button id="atualizar" class="secondary" type="button">Atualizar</button></div>
+      <p id="estadoPedidos" role="status"></p>
+      <div id="listaPedidos"></div>
+      <button id="novoPedido" type="button">Pedir mais itens</button>
+    </section>
+  </section>
+</main>
+<div id="barraCarrinho" class="dock" hidden><div class="shell"><button id="abrirCarrinho" type="button">Ver carrinho</button></div></div>
+</body>
+</html>
