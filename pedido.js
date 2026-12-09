@@ -1027,7 +1027,7 @@ function montarPayload() {
 }
 
 
-const ESTADOS_ACOMPANHAMENTO = ['recebido', 'em_preparo', 'pronto', 'concluido', 'cancelado'];
+const ESTADOS_ACOMPANHAMENTO = ['recebido', 'em_preparo', 'pronto', 'saiu_entrega', 'concluido', 'cancelado'];
 const ACOMPANHAMENTO_SESSAO = 'mc_pedido_acompanhamento_v1';
 const ACOMPANHAMENTO_INTERVALO = 15_000;
 let pedidoAcompanhado = null;
@@ -1042,14 +1042,15 @@ function exibirStatusAcompanhamento() {
     const p = pedidoAcompanhado;
     if (!p) return;
     const rotulos = ['Recebido', 'Em preparação', p.modoEntrega === 'retirada' ? 'Pronto para retirar' : 'Pronto para entrega',
-        p.modoEntrega === 'retirada' ? 'Retirado' : 'Entregue', 'Cancelado'];
+        'Saiu para entrega', p.modoEntrega === 'retirada' ? 'Retirado' : 'Entregue', 'Cancelado'];
     const indice = ESTADOS_ACOMPANHAMENTO.indexOf(p.status);
     const status = document.getElementById('statusAcompanhamento');
     const rotulo = rotulos[indice] || 'Recebido';
     if (status.textContent !== rotulo) status.textContent = rotulo;
     status.dataset.estado = p.status;
     document.getElementById('passoPronto').textContent = rotulos[2];
-    document.getElementById('passoConcluido').textContent = rotulos[3];
+    document.getElementById('passoSaiuEntrega').hidden = p.modoEntrega === 'retirada';
+    document.getElementById('passoConcluido').textContent = rotulos[4];
     document.getElementById('linhaAcompanhamento').hidden = p.status === 'cancelado';
     document.querySelectorAll('#linhaAcompanhamento li').forEach((li, i) => {
         li.classList.toggle('concluida', i < indice);
@@ -1199,7 +1200,7 @@ async function atualizarAcompanhamento() {
         const r = await fetch(ENDPOINTS.acompanhar, {
             method: 'POST', cache: 'no-store', signal: abort.signal,
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ chaveEnvio: p.chave })
+            body: JSON.stringify({ chaveEnvio: p.chave, incluirDespacho: true })
         });
         if (r.status === 429) espera = 30_000;
         if (!r.ok) throw new Error('Consulta indisponível.');
