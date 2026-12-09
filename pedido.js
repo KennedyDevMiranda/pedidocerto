@@ -1508,7 +1508,7 @@ document.getElementById('adicionarProdutoDetalhes').addEventListener('click', as
     const id = produtoDetalhado;
     const escolha = capturarEscolhasCombo?.() ?? null;
     if (capturarEscolhasCombo && !escolha) {
-        showToast('Selecione todos os sabores. Para repetir um gelo, precisa ter duas unidades.', 'error');
+        showToast('Escolha as opções obrigatórias e confira a disponibilidade.', 'error');
         return;
     }
     detalheEmEnvio = true;

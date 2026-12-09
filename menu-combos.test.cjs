@@ -71,3 +71,16 @@ test('tablet e QR preservam opções de duas composições do mesmo combo',()=>{
   assert.deepEqual(out.itens.map(i=>i.escolhasCombo),[[[70],[90,91]],[[71],[90,90]]]);
  }
 });
+test('açaí exige base e permite zero a 2, 3 ou 4 adicionais',()=>{
+    const combo=require('./menu-combos.js');
+    for(const limite of [2,3,4]){
+        const grupos=[
+            {nome:'Base',quantidade:1,minimo:1,opcoes:[{id:30,nome:'Açaí',estoque:4}]},
+            {nome:'Adicionais',quantidade:limite,minimo:0,opcoes:[{id:31,nome:'Fruta',estoque:10}]}
+        ];
+        require('node:assert/strict').deepEqual(combo.ler(grupos,[[30],[]]),{escolhas:[[30],[]],detalhes:'Base: Açaí'});
+        require('node:assert/strict').ok(combo.ler(grupos,[[30],Array(limite).fill(31)]));
+        require('node:assert/strict').equal(combo.ler(grupos,[[30],Array(limite+1).fill(31)]),null);
+        require('node:assert/strict').equal(combo.ler(grupos,[[],[]]),null);
+    }
+});

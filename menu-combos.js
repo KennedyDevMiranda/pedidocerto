@@ -1,11 +1,12 @@
 'use strict';
 (function () {
+    const minimo = g => Number.isInteger(g.minimo) ? g.minimo : g.quantidade;
     function ler(grupos, escolhas) {
         if (!Array.isArray(grupos) || !Array.isArray(escolhas) || grupos.length !== escolhas.length) return null;
         const total = new Map(), etiquetas = [];
         for (let n = 0; n < grupos.length; n++) {
             const g = grupos[n], ids = escolhas[n], nomes = [];
-            if (!Array.isArray(ids) || ids.length !== g.quantidade || !Array.isArray(g.opcoes)) return null;
+            if (!Array.isArray(ids) || ids.length < minimo(g) || ids.length > g.quantidade || !Array.isArray(g.opcoes)) return null;
             for (const id of ids) {
                 const o = g.opcoes.find(x => x.id === id);
                 if (!o) return null;
@@ -14,7 +15,7 @@
                 total.set(id, usados);
                 nomes.push(o.nome);
             }
-            etiquetas.push(nomeGrupo(g) + ': ' + nomes.join(', '));
+            if (nomes.length) etiquetas.push(nomeGrupo(g) + ': ' + nomes.join(', '));
         }
         return { escolhas: escolhas.map(g => [...g].sort((a,b) => a-b)), detalhes: etiquetas.join(' • ') };
     }
@@ -56,7 +57,7 @@
             grade.className = 'combo-opcoes';
             function atualizar() {
                 const n = escolhidos.length;
-                estado.textContent = g.quantidade === 1 ? (n ? '1 de 1 selecionado' : 'Escolha 1 produto') :
+                estado.textContent = minimo(g) === 0 ? n + ' de até ' + g.quantidade + ' adicionais (opcional)' : g.quantidade === 1 ? (n ? '1 de 1 selecionado' : 'Escolha 1 produto') :
                     (n ? n + ' de ' + g.quantidade + ' selecionados' : 'Escolha ' + g.quantidade + ' produtos');
                 for (const {o, linha, adicionar, remover, quantidade} of botoes) {
                     const qtd = escolhidos.filter(id => id === o.id).length;
@@ -116,7 +117,7 @@
                 grade.append(linha);
             }
             atualizar();
-            if (!botoes.length) estado.textContent = 'Nenhum produto disponível neste grupo.';
+            if (!botoes.length) estado.textContent = minimo(g) === 0 ? 'Sem adicionais disponíveis. Você pode continuar sem eles.' : 'Nenhum produto disponível neste grupo.';
             grupo.append(titulo,estado,grade);
             alvo.append(grupo);
             return escolhidos;
@@ -136,7 +137,7 @@
         cancelar.addEventListener('click',()=>d.close());
         ok.addEventListener('click',()=>{
             const escolha=obter();
-            if(!escolha) { aviso.textContent='Escolha todos os sabores. Para repetir um gelo, precisa ter duas unidades.'; return; }
+            if(!escolha) { aviso.textContent='Escolha as opções obrigatórias e confira a disponibilidade.'; return; }
             aplicar(escolha); d.close();
         });
         d.addEventListener('close',()=>d.remove(),{once:true});
