@@ -1,0 +1,27 @@
+:root { color-scheme: light; font-family: system-ui, sans-serif; background: #eef3fa; color: #152735; }
+* { box-sizing: border-box; }
+[hidden] { display:none !important; }
+body { margin: 0; }
+main { width: min(38rem, 100%); margin: auto; padding: clamp(.8rem, 4vw, 2rem); }
+header { background: #102a43; border-radius: 1rem; color: white; padding: 1.2rem; }
+header .marca { color: #bbdefa; font-size: .78rem; letter-spacing: .09em; font-weight: 750; }
+h1 { margin: .35rem 0 .4rem; font-size: clamp(1.4rem, 5vw, 2rem); line-height: 1.2; }
+p { margin: 0; line-height: 1.45; }
+#scannerAviso { padding: .75rem 1rem; margin: .7rem 0; border: 1px solid #c9dcec; border-radius: .75rem; background: #fff; overflow-wrap: anywhere; }
+#scannerAviso.erro { color: #8c1826; background: #fff1f1; border-color: #f3c6c9; }
+#scannerAviso.sucesso { color: #135b48; background: #e6faf2; border-color: #b5dbcf; }
+#scannerArea { border-radius: 1rem; padding: 1rem; background: white; border: 1px solid #d4dfeb; display: grid; gap: .85rem; }
+.camera { position: relative; background: #102a43; border-radius: .65rem; overflow: hidden; aspect-ratio: 4 / 3; }
+video { width: 100%; height: 100%; display: block; object-fit: contain; }
+.guia { position: absolute; pointer-events: none; border: 2px solid #b7e873; inset: 35% 7%; border-radius: .45rem; box-shadow: 0 0 0 1px #102a43; }
+.acao { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+button, input { font: inherit; min-height: 48px; border-radius: .65rem; padding: .45rem .75rem; }
+button { border: 1px solid #154d86; background: #154d86; color: white; font-weight: 720; cursor: pointer; }
+button:disabled { opacity: .55; cursor: default; }
+button.secundario { background: #eef5ff; color: #154d86; border-color: #c7d9ed; }
+button.encerrar { justify-self: start; min-height: 44px; background: transparent; color: #5b3050; border-color: #e5d7ea; }
+button:focus-visible, input:focus-visible { outline: 3px solid #2381b8; outline-offset: 2px; }
+form label { display: block; font-weight: 680; margin-bottom: .35rem; }
+form div { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .5rem; }
+input { width: 100%; min-width: 0; border: 1px solid #91aac3; }
+.nota { color: #3d5267; font-size: .88rem; }

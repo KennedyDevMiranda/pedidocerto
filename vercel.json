@@ -1,6 +1,8 @@
 {
   "rewrites": [
     { "source": "/pedido", "destination": "/pedido.html" },
+    { "source": "/autoatendimento", "destination": "/autoatendimento.html" },
+    { "source": "/scanner-balcao", "destination": "/scanner-balcao.html" },
     { "source": "/feedback", "destination": "/feedback.html" },
     { "source": "/negocios", "destination": "/negocios.html" },
     { "source": "/painel", "destination": "/painel.html" },
@@ -13,6 +15,13 @@
     { "source": "/termos", "destination": "/termos.html" }
   ],
   "headers": [
+    {
+      "source": "/:tela(autoatendimento|scanner-balcao|autoatendimento.html|scanner-balcao.html)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Referrer-Policy", "value": "no-referrer" }
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [

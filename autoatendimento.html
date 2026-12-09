@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#102945">
+  <title>Autoatendimento · Menu Central</title>
+  <link rel="stylesheet" href="/autoatendimento.css?v=1">
+  <script defer src="/config.js"></script>
+  <script defer src="/autoatendimento.js?v=1"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell header-row">
+      <div><p class="eyebrow">MENU CENTRAL</p><h1>Autoatendimento</h1></div>
+      <button id="ajudaTopo" class="button light" type="button">Chamar atendente</button>
+    </div>
+  </header>
+  <main class="shell main-content">
+    <section id="parear" class="message-card" hidden>
+      <h2>Este tablet precisa ser conectado</h2>
+      <p>Peça ao atendente para abrir o link de autoatendimento gerado no caixa.</p>
+    </section>
+    <section id="recibo" class="message-card receipt" aria-labelledby="reciboTitulo" hidden>
+      <h2 id="reciboTitulo" tabindex="-1">Pedido enviado ao balcão</h2>
+      <p>Mostre esta senha ao atendente para pagar.</p>
+      <strong id="reciboSenha" class="ticket"></strong>
+      <p>Total informado: <strong id="reciboTotal"></strong></p>
+      <button id="novoPedido" type="button" class="button primary">Iniciar novo pedido</button>
+    </section>
+    <div id="painel" class="workbench" hidden>
+      <section class="catalog" aria-labelledby="catalogoTitulo">
+        <div class="catalog-heading">
+          <div><p class="eyebrow accent">ESCOLHA NO SEU RITMO</p><h2 id="catalogoTitulo">Cardápio do balcão</h2></div>
+        </div>
+        <label for="busca">Buscar produto</label>
+        <input id="busca" type="search" placeholder="Nome ou descrição…" autocomplete="off">
+        <nav id="categorias" class="category-list" aria-label="Categorias de produtos"></nav>
+        <div id="estadoCatalogo" class="status" role="status"></div>
+        <button id="recarregarCatalogo" class="button light" type="button" hidden>Tentar novamente</button>
+        <div id="produtos" class="product-grid"></div>
+      </section>
+      <aside id="pedido" class="cart" aria-labelledby="pedidoTitulo">
+        <div class="cart-heading"><h2 id="pedidoTitulo" tabindex="-1">Seu pedido</h2><span id="quantidade" class="badge">0 itens</span></div>
+        <p id="carrinhoVazio" class="muted">Toque em Adicionar para começar.</p>
+        <ul id="itens" class="cart-list"></ul>
+        <div class="cart-total"><span>Total</span><strong id="total">R$ 0,00</strong></div>
+        <p class="muted caption">O pagamento é feito com o atendente. Esta tela não cobra.</p>
+        <div id="aviso" class="status" role="status" aria-live="polite"></div>
+        <button id="enviar" class="button primary full" type="button" disabled>Enviar ao balcão</button>
+        <button id="limpar" class="button plain full" type="button" disabled>Limpar pedido</button>
+      </aside>
+      <button id="atalhoCarrinho" class="button primary mobile-cart" type="button" hidden>Ver pedido</button>
+    </div>
+  </main>
+  <dialog id="detalhes" aria-labelledby="detalhesTitulo">
+    <div class="modal-top"><h2 id="detalhesTitulo"></h2><form method="dialog"><button class="button plain" aria-label="Fechar detalhes">Fechar</button></form></div>
+    <div id="detalhesConteudo"></div>
+    <form id="perguntaProdutoForm" class="pergunta-produto">
+      <label for="perguntaProduto">Pergunte sobre este produto</label>
+      <div class="pergunta-controles">
+        <input id="perguntaProduto" type="text" maxlength="120" autocomplete="off" placeholder="Ex.: o que vem no combo?" required>
+        <button class="button light" type="submit">Perguntar</button>
+      </div>
+      <p id="respostaProduto" role="status" aria-live="polite"></p>
+    </form>
+    <div class="modal-actions"><button id="ajudaDetalhe" class="button light" type="button">Chamar atendente</button><button id="adicionarDetalhe" class="button primary" type="button">Adicionar</button></div>
+  </dialog>
+  <dialog id="ajuda" aria-labelledby="ajudaTitulo">
+    <h2 id="ajudaTitulo">Precisa de ajuda?</h2>
+    <p>Chame quem estiver atendendo no balcão. A equipe pode orientar sobre sabores, combinações e ingredientes.</p>
+    <form method="dialog"><button class="button primary">Entendi</button></form>
+  </dialog>
+  <dialog id="revisao" aria-labelledby="revisaoTitulo">
+    <h2 id="revisaoTitulo">Enviar ao balcão?</h2>
+    <p>Confira o total de <strong id="revisaoTotal"></strong>. Depois, leve a senha ao atendente para pagar.</p>
+    <div class="modal-actions">
+      <form method="dialog"><button class="button light">Voltar</button></form>
+      <button id="confirmarEnvio" class="button primary" type="button">Confirmar pedido</button>
+    </div>
+  </dialog>
+</body>
+</html>

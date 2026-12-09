@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://api.pedidocerto.uk; img-src 'self' data: blob:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Leitor do balcão · Menu Central</title>
+<link rel="stylesheet" href="./scanner-balcao.css">
+<script defer src="./config.js"></script>
+<script defer src="./scanner-zxing-0.1.5.js" integrity="sha384-ylLhng89kD62+PVK1cjm4rAYg69zDlGrbbSfAE2Eb8Xqf8RoAQCMcRoUXZh7pAPC"></script>
+<script defer src="./scanner-balcao.js"></script>
+</head>
+<body>
+<main>
+    <header>
+        <p class="marca">MENU CENTRAL · BALCÃO</p>
+        <h1>Leitor de produtos</h1>
+        <p>Use o código de barras da embalagem ou a etiqueta do Menu Central.</p>
+    </header>
+    <p id="scannerAviso" role="status" aria-live="polite">Abra o link de leitura que aparece no caixa.</p>
+    <section id="scannerArea" aria-label="Leitura de código de barras" hidden>
+        <div class="camera" id="cameraQuadro" hidden>
+            <video id="videoLeitor" autoplay muted playsinline aria-label="Prévia da câmera"></video>
+            <span class="guia" aria-hidden="true"></span>
+        </div>
+        <div class="acao">
+            <button id="iniciarLeitor" type="button">Ler com a câmera</button>
+            <button id="pararLeitor" class="secundario" type="button" hidden>Desligar câmera</button>
+            <button id="repetirEnvio" type="button" hidden>Conferir e reenviar leitura</button>
+        </div>
+        <form id="codigoManual">
+            <label for="scannerCodigo">Digitar código</label>
+            <div>
+                <input id="scannerCodigo" name="codigo" type="text" maxlength="64" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+                <button class="secundario" id="enviarCodigo" type="submit">Adicionar</button>
+            </div>
+        </form>
+        <p class="nota">Cada leitura envia uma unidade à lista do caixa. Para adicionar outra unidade, inicie uma nova leitura. Nenhuma imagem sai do celular.</p>
+        <button class="encerrar" id="encerrarLeitor" type="button">Desconectar este celular</button>
+    </section>
+    <noscript>Ative o JavaScript para usar o leitor.</noscript>
+</main>
+</body>
+</html>
