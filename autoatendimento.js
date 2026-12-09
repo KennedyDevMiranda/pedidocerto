@@ -12,8 +12,7 @@ const Kiosk = (() => {
     const estoque = p => Math.min(99, Math.max(0, Math.floor(Number(p.estoque) || 0)));
     const itensValidos = itens => Array.isArray(itens) && itens.length > 0 && itens.length <= 50 &&
         itens.every(({produtoId,quantidade} = {}) => Number.isSafeInteger(produtoId) && produtoId > 0 &&
-            Number.isInteger(quantidade) && quantidade >= 1 && quantidade <= 99) &&
-        new Set(itens.map(x => x.produtoId)).size === itens.length;
+            Number.isInteger(quantidade) && quantidade >= 1 && quantidade <= 99);
     const tentativaValida = tentativa => tentativa && uuidValido(tentativa.chaveEnvio) &&
         Array.isArray(tentativa.itens) && tentativa.itens.every(x => x && typeof x === 'object') &&
         itensValidos(tentativa.itens) && Number.isSafeInteger(centavos(tentativa.totalEsperado)) &&
@@ -29,7 +28,8 @@ const Kiosk = (() => {
     }
 
     function montarTentativa(carrinho, produtos, chaveEnvio) {
-        const itens = [...carrinho].map(([produtoId, quantidade]) => ({ produtoId, quantidade })).sort((a,b) => a.produtoId - b.produtoId);
+        const itens = [...carrinho].map(([id,v]) => typeof v === 'number' ? {produtoId:id,quantidade:v} :
+            {produtoId:v.produtoId,quantidade:v.quantidade,escolhasCombo:v.escolhasCombo}).sort((a,b) => a.produtoId - b.produtoId);
         if (!itensValidos(itens) || !uuidValido(chaveEnvio)) throw new Error('Confira os itens do pedido.');
         let total = 0;
         for (const {produtoId,quantidade} of itens) {
@@ -119,13 +119,15 @@ const Kiosk = (() => {
             return;
         }
         if (sessao.pendente) {
-            for (const {produtoId,quantidade} of sessao.pendente.itens) carrinho.set(produtoId,quantidade);
+            for (const {produtoId,quantidade,escolhasCombo} of sessao.pendente.itens)
+                carrinho.set(escolhasCombo?globalThis.MenuCombo.chave(produtoId,escolhasCombo):produtoId,
+                    escolhasCombo?{produtoId,quantidade,escolhasCombo}:quantidade);
             aviso('Há um envio ainda sem confirmação. Toque em Verificar envio para recuperar a mesma senha.',true);
         }
         const travado = () => modoEnvio || !!sessao.pendente || requerAtendente;
-        const conta = () => [...carrinho.values()].reduce((a,b) => a+b,0);
+        const conta = () => [...carrinho.values()].reduce((a,b) => a+(b.quantidade ?? b),0);
         const totalCent = () => sessao.pendente ? centavos(sessao.pendente.totalEsperado) :
-            [...carrinho].reduce((n,[id,q]) => n + (produtos.has(id) ? preco(produtos.get(id))*q : 0),0);
+            [...carrinho].reduce((n,[id,v]) => { const p=produtos.get(v.produtoId ?? id); return n+(p?preco(p)*(v.quantidade??v):0); },0);
         const totalFormatado = () => moeda.format(totalCent()/100);
 
         function desenharCategorias() {
@@ -165,7 +167,7 @@ const Kiosk = (() => {
                 const card = cria('article',null,'product'), acoes = cria('div',null,'product-actions');
                 const bDetalhes = botao('Detalhes','light',() => abrirDetalhe(p.id),'Detalhes de '+p.nome);
                 const bAdicionar = botao(estoque(p) > 0 ? 'Adicionar' : 'Indisponível','primary',
-                    () => alterar(p.id,1),'Adicionar '+p.nome);
+                    () => adicionarProduto(p),'Adicionar '+p.nome);
                 bDetalhes.dataset.acao = 'detalhe-'+p.id;
                 bAdicionar.dataset.acao = 'add-'+p.id;
                 bAdicionar.disabled = travado() || !estoque(p) || (carrinho.get(p.id) || 0) >= estoque(p);
@@ -193,9 +195,10 @@ const Kiosk = (() => {
             const lista = el('itens'), ativa = lista.contains(doc.activeElement) ? doc.activeElement.dataset.acao : null;
             let refoco;
             lista.replaceChildren();
-            for (const [id,q] of carrinho) {
-                const p = produtos.get(id);
-                const nome = p?.nome || 'Produto '+id;
+            for (const [id,v] of carrinho) {
+                const p = produtos.get(v.produtoId ?? id), q=v.quantidade ?? v;
+                const detalhes=v.escolhasCombo && p ? globalThis.MenuCombo?.ler(p.combo,v.escolhasCombo)?.detalhes : null;
+                const nome = (p?.nome || 'Produto '+id) + (detalhes?' • '+detalhes:'');
                 const linha = cria('li',null,'cart-item'), info = cria('div'), controles = cria('div',null,'controls');
                 info.append(cria('h3',nome),cria('small',p ? moeda.format(preco(p)*q/100) : 'Indisponível no cardápio','muted'));
                 const menos = botao('−','light',() => alterar(id,-1),'Remover uma unidade de '+nome);
@@ -218,13 +221,19 @@ const Kiosk = (() => {
             el('enviar').disabled = requerAtendente || modoEnvio || (!sessao.pendente && (!catalogoPronto || !n));
             el('limpar').disabled = travado() || !n;
         }
-        function alterar(id,delta) {
+        function adicionarProduto(p) {
+            if (!p || travado()) return;
+            if(Array.isArray(p.combo) && p.combo.length) globalThis.MenuCombo.escolher(doc,p,e=>alterar(globalThis.MenuCombo.chave(p.id,e.escolhas),1,p.id,e));
+            else alterar(p.id,1);
+        }
+        function alterar(id,delta,produtoId=id,escolha=null) {
             if (travado()) return;
-            const p = produtos.get(id), atual = carrinho.get(id) || 0;
+            const v=carrinho.get(id), p=produtos.get(v?.produtoId ?? produtoId), atual=v?.quantidade ?? v ?? 0;
+            const escolhasCombo=v?.escolhasCombo ?? escolha?.escolhas;
             if (delta > 0 && (!p || atual >= estoque(p))) { aviso('Não há mais unidades disponíveis.',true); return; }
             if (delta > 0 && !atual && carrinho.size >= 50) { aviso('Já há 50 produtos diferentes no pedido.',true); return; }
             const q = atual + delta;
-            if (q <= 0) carrinho.delete(id); else carrinho.set(id,q);
+            if (q <= 0) carrinho.delete(id); else carrinho.set(id,escolhasCombo?{produtoId:p.id,quantidade:q,escolhasCombo}:q);
             aviso(delta > 0 ? p.nome + ' adicionado.' : 'Quantidade atualizada.');
             desenharCarrinho(); desenharProdutos();
         }
@@ -338,7 +347,7 @@ const Kiosk = (() => {
         el('recarregarCatalogo').addEventListener('click',carregarCatalogo);
         el('limpar').addEventListener('click',() => limpar());
         el('novoPedido').addEventListener('click',() => novoPedido());
-        el('adicionarDetalhe').addEventListener('click',() => { alterar(produtoDetalhe,1); el('detalhes').close(); });
+        el('adicionarDetalhe').addEventListener('click',() => { el('detalhes').close(); adicionarProduto(produtos.get(produtoDetalhe)); });
         el('atalhoCarrinho').addEventListener('click',() => {
             el('pedidoTitulo').focus({preventScroll:true}); el('pedido').scrollIntoView({block:'start',behavior:'auto'});
         });

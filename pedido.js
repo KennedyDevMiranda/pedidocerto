@@ -371,12 +371,21 @@ async function confirmarCarrinhoDisponivel() {
     return false;
 }
 
-async function adicionarAoCarrinho(produtoId) {
+async function adicionarAoCarrinho(produtoId, escolha = null) {
     if (!await confirmarCarrinhoDisponivel()) return;
     const p = state.produtos.find(x => x.id === produtoId);
     if (!p || !(p.estoque > 0)) return false;
 
-    const existente = state.carrinho.find(i => i.produtoId === produtoId);
+    if (Array.isArray(p.combo) && p.combo.length && !escolha) {
+        abrirDetalhesProduto(produtoId);
+        return false;
+    }
+    if (escolha && !(escolha = MenuCombo.ler(p.combo, escolha.escolhas))) {
+        showToast('Confira os sabores disponíveis para este combo.', 'error');
+        return false;
+    }
+    const chave = JSON.stringify(escolha?.escolhas ?? null);
+    const existente = state.carrinho.find(i => i.produtoId === produtoId && JSON.stringify(i.escolhasCombo ?? null) === chave);
     if (existente) {
         if (existente.quantidade >= p.estoque) {
             showToast(`Quantidade máxima disponível de "${escaparHtml(p.nome)}": ${p.estoque}`, 'error');
@@ -388,6 +397,8 @@ async function adicionarAoCarrinho(produtoId) {
         const precoEfetivo = temOferta ? p.precoPromocional : p.preco;
         state.carrinho.push({
             produtoId: p.id,
+            ...(escolha ? {linhaId: Math.min(0,...state.carrinho.map(x=>x.linhaId||0))-1,
+                escolhasCombo:escolha.escolhas, detalhesCombo:escolha.detalhes} : {}),
             nome: p.nome,
             preco: precoEfetivo,
             precoOriginal: p.preco,
@@ -405,7 +416,7 @@ async function adicionarAoCarrinho(produtoId) {
 
 async function alterarQuantidade(produtoId, delta) {
     if (delta > 0 && !await confirmarCarrinhoDisponivel()) return;
-    const item = state.carrinho.find(i => i.produtoId === produtoId);
+    const item = state.carrinho.find(i => (i.linhaId ?? i.produtoId) === produtoId);
     if (!item) return;
     const novo = item.quantidade + delta;
     if (novo <= 0) { removerDoCarrinho(produtoId); return; }
@@ -415,7 +426,7 @@ async function alterarQuantidade(produtoId, delta) {
 }
 
 function removerDoCarrinho(produtoId) {
-    state.carrinho = state.carrinho.filter(i => i.produtoId !== produtoId);
+    state.carrinho = state.carrinho.filter(i => (i.linhaId ?? i.produtoId) !== produtoId);
     renderCarrinho();
 }
 
@@ -451,7 +462,7 @@ function renderCarrinho() {
 
     itensPedido.innerHTML = state.carrinho.map(item => {
         const nome = escaparHtml(item.nome);
-        const id = Number(item.produtoId);
+        const id = Number(item.linhaId ?? item.produtoId);
         return `
         <article class="cart-item">
             ${item.imagemUrl
@@ -459,6 +470,7 @@ function renderCarrinho() {
                 : `<div class="cart-item-img-placeholder" aria-hidden="true">📦</div>`}
             <div class="cart-item-info">
                 <h3>${nome}</h3>
+                ${item.detalhesCombo ? `<small class="combo-resumo">${escaparHtml(item.detalhesCombo)}</small>` : ''}
                 <small>${formatCurrency(item.preco)} cada</small>
             </div>
             <div class="cart-item-valores">
@@ -990,7 +1002,7 @@ function preencherRevisao() {
     document.getElementById('reviewItens').replaceChildren(...state.carrinho.map(item => {
         const linha = elemento('li');
         linha.append(elemento('span', item.quantidade + ' ×', 'revisao-qtd'),
-            elemento('span', item.nome),
+            elemento('span', item.nome + (item.detalhesCombo ? ' • ' + item.detalhesCombo : '')),
             elemento('strong', formatCurrency(item.quantidade * item.preco), 'revisao-preco'));
         return linha;
     }));
@@ -1022,7 +1034,7 @@ function montarPayload() {
         } : {}), observacao: state.observacao, formaPagamento: state.formaPagamento,
         trocoPara: state.trocoPara, totalEsperado: getResumo().total,
         ...(cupomAtual() ? { codigoCupom: cupomAtual().codigo } : {}),
-        itens: state.carrinho.map(i => ({ produtoId: i.produtoId, quantidade: i.quantidade }))
+        itens: state.carrinho.map(itemParaApi)
     };
 }
 
@@ -1333,8 +1345,12 @@ async function enviarPedido(e) {
 }
 
 let identificadorCotacaoCupom = 0;
+function itemParaApi(i) {
+    return {produtoId:i.produtoId, quantidade:i.quantidade, ...(i.escolhasCombo ? {escolhasCombo:i.escolhasCombo} : {})};
+}
+
 function itensCupom() {
-    return state.carrinho.map(i => ({ produtoId: i.produtoId, quantidade: i.quantidade, preco: i.preco }));
+    return state.carrinho.map(i => ({ ...itemParaApi(i), preco: i.preco }));
 }
 
 function cupomAtual() {
@@ -1385,7 +1401,7 @@ async function aplicarCupom() {
     try {
         const resposta = await fetch(ENDPOINTS.cotarCupom, {
             method:'POST', headers:{'Content-Type':'application/json'}, cache:'no-store', signal:ctrl.signal,
-            body:JSON.stringify({codigo,itens:itens.map(({produtoId,quantidade})=>({produtoId,quantidade}))})
+            body:JSON.stringify({codigo,itens:itens.map(itemParaApi)})
         });
         const dados = await resposta.json().catch(() => null);
         if (vez !== identificadorCotacaoCupom || campo.value.trim() !== codigo ||
@@ -1450,6 +1466,7 @@ function animarCarrinhoFlutuante() {
         {duration:320,easing:'ease-out'});
 }
 
+let capturarEscolhasCombo = null;
 function abrirDetalhesProduto(id) {
     const p = state.produtos.find(x => x.id === id);
     if (!p) return;
@@ -1477,20 +1494,27 @@ function abrirDetalhesProduto(id) {
         conteudo.append(imagem);
     }
     conteudo.append(descricao, disponibilidade, preco);
+    capturarEscolhasCombo = Array.isArray(p.combo) ? MenuCombo.campos(document,conteudo,p) : null;
     atualizarBloqueioHorario();
-    dialogo.showModal();
+    if (!dialogo.open) dialogo.showModal();
 }
 
 document.getElementById('produtoDetalhes').addEventListener('close', () => {
     produtoDetalhado = null;
+    capturarEscolhasCombo = null;
 });
 document.getElementById('adicionarProdutoDetalhes').addEventListener('click', async () => {
     if (produtoDetalhado === null || detalheEmEnvio) return;
     const id = produtoDetalhado;
+    const escolha = capturarEscolhasCombo?.() ?? null;
+    if (capturarEscolhasCombo && !escolha) {
+        showToast('Selecione todos os sabores. Para repetir um gelo, precisa ter duas unidades.', 'error');
+        return;
+    }
     detalheEmEnvio = true;
     atualizarBloqueioHorario();
     try {
-        if (await adicionarAoCarrinho(id) && produtoDetalhado === id) document.getElementById('produtoDetalhes').close();
+        if (await adicionarAoCarrinho(id, escolha) && produtoDetalhado === id) document.getElementById('produtoDetalhes').close();
     } finally {
         detalheEmEnvio = false;
         atualizarBloqueioHorario();

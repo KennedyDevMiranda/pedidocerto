@@ -18,7 +18,7 @@ const Mesa = (() => {
     const tentativaValida = t => t && chaveValida(t.chaveEnvio) &&
         (t.acao === 'pedido' ? Array.isArray(t.itens) && t.itens.length >= 1 && t.itens.length <= 30 &&
         t.itens.every(r => r && idValido(r.produtoId) && Number.isInteger(r.quantidade) && r.quantidade >= 1 && r.quantidade <= 50 &&
-        typeof r.observacao === 'string' && r.observacao.length <= 100) && new Set(t.itens.map(r => r.produtoId)).size === t.itens.length &&
+        typeof r.observacao === 'string' && r.observacao.length <= 100) &&
         Number.isFinite(t.totalEsperado) && t.totalEsperado >= 0 && typeof t.observacao === 'string' && t.observacao.length <= 250 &&
         t.itens.reduce((n,r) => n + r.observacao.length,t.observacao.length) <= 750 :
         t.acao === 'observacao' && idValido(t.pedidoId) && typeof t.observacao === 'string' && !!t.observacao.trim() && t.observacao.length <= 250);
@@ -38,7 +38,8 @@ const Mesa = (() => {
     }
 
     function montarPedido(carrinho,produtos,chaveEnvio,observacao) {
-        const itens = [...carrinho].map(([produtoId,v]) => ({produtoId,quantidade:v.quantidade,observacao:nota(v.observacao,100)}))
+        const itens = [...carrinho].map(([id,v]) => ({produtoId:v.produtoId ?? id,quantidade:v.quantidade,observacao:nota(v.observacao,100),
+            ...(v.escolhasCombo ? {escolhasCombo:v.escolhasCombo} : {})}))
             .sort((a,b) => a.produtoId - b.produtoId);
         let soma = 0;
         for (const {produtoId,quantidade} of itens) {
@@ -150,17 +151,19 @@ const Mesa = (() => {
                 infos.append(cria('strong',moeda.format(preco(p)/100)));
                 const item = carrinho.get(p.id), qtd = item?.quantidade || 0;
                 const add = btn(estoque(p) <= 0 ? 'Indisponível' : qtd >= estoque(p) ? 'Limite no carrinho' : 'Adicionar',
-                    () => mudarQuantidade(p.id,1), 'Adicionar '+p.nome);
+                    () => Array.isArray(p.combo) && p.combo.length ? globalThis.MenuCombo.escolher(doc,p,e=>mudarQuantidade(globalThis.MenuCombo.chave(p.id,e.escolhas),1,p.id,e)) : mudarQuantidade(p.id,1), 'Adicionar '+p.nome);
                 add.disabled = !pronta || travado() || estoque(p) <= qtd || (!item && carrinho.size >= 30);
                 infos.append(add); card.append(infos); wrap.append(card);
             }
             if (pronta) el('estadoCatalogo').textContent = encontrados ? '' : 'Nenhum produto encontrado.';
         }
-        function mudarQuantidade(id,delta) {
+        function mudarQuantidade(id,delta,produtoId=id,escolha=null) {
             if (travado()) return;
-            const atual = carrinho.get(id) ?? {quantidade:0,observacao:''};
+            const atual = carrinho.get(id) ?? {quantidade:0,observacao:'',produtoId,
+                ...(escolha?{escolhasCombo:escolha.escolhas}: {})};
+            const p=produtos.get(atual.produtoId ?? id);
             const quantidade = Math.max(0,atual.quantidade+delta);
-            if (delta > 0 && (!produtos.has(id) || quantidade > estoque(produtos.get(id)) || (!atual.quantidade && carrinho.size >= 30))) return;
+            if (delta > 0 && (!p || quantidade > estoque(p) || (!atual.quantidade && carrinho.size >= 30))) return;
             if (!quantidade) carrinho.delete(id);
             else carrinho.set(id,{...atual,quantidade});
             desenharCarrinho(); desenharProdutos();
@@ -170,12 +173,14 @@ const Mesa = (() => {
             lista.replaceChildren();
             let total = 0;
             for (const [id,v] of carrinho) {
-                const p = produtos.get(id), nome = p?.nome || 'Produto #'+id;
+                const p = produtos.get(v.produtoId ?? id), nome = p?.nome || 'Produto #'+id;
+                const detalhes=v.escolhasCombo && p ? globalThis.MenuCombo?.ler(p.combo,v.escolhasCombo)?.detalhes : null;
                 const item = cria('li',null,'cart-item'), linha = cria('div',null,'row'), acoes = cria('div',null,'inline');
+                const rotuloNome=detalhes ? nome+' • '+detalhes : nome;
                 const menos = btn('−',() => mudarQuantidade(id,-1),'Remover uma unidade de '+nome);
                 const mais = btn('+',() => mudarQuantidade(id,1),'Adicionar uma unidade de '+nome);
                 menos.disabled = travado(); mais.disabled = !p || travado() || v.quantidade >= estoque(p);
-                linha.append(cria('strong',nome)); acoes.append(menos,cria('b',v.quantidade),mais); linha.append(acoes);
+                linha.append(cria('strong',rotuloNome)); acoes.append(menos,cria('b',v.quantidade),mais); linha.append(acoes);
                 const rotulo = cria('label','Observação para '+nome+' (opcional)');
                 const campo = cria('input');
                 campo.id = 'item-nota-'+id; rotulo.htmlFor = campo.id; campo.maxLength = 100; campo.value = v.observacao;
@@ -237,7 +242,8 @@ const Mesa = (() => {
             el('entrada').hidden = true; el('areaMesa').hidden = false; el('mesaNome').hidden = !s.mesa;
             el('mesaNome').textContent = s.mesa;
             if (s.pendente?.acao === 'pedido') {
-                for (const {produtoId,quantidade,observacao} of s.pendente.itens) carrinho.set(produtoId,{quantidade,observacao});
+                for (const {produtoId,quantidade,observacao,escolhasCombo} of s.pendente.itens)
+                    carrinho.set(escolhasCombo?globalThis.MenuCombo.chave(produtoId,escolhasCombo):produtoId,{produtoId,quantidade,observacao,escolhasCombo});
                 el('notaPedido').value = s.pendente.observacao;
                 aviso('O envio anterior não foi confirmado. Toque em Verificar envio para consultar o mesmo pedido.',true);
             }
