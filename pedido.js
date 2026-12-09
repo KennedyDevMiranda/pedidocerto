@@ -1494,7 +1494,7 @@ function abrirDetalhesProduto(id) {
         conteudo.append(imagem);
     }
     conteudo.append(descricao, disponibilidade, preco);
-    capturarEscolhasCombo = Array.isArray(p.combo) ? MenuCombo.campos(document,conteudo,p) : null;
+    capturarEscolhasCombo = Array.isArray(p.combo) ? MenuCombo.campos(document,conteudo,p,API_BASE) : null;
     atualizarBloqueioHorario();
     if (!dialogo.open) dialogo.showModal();
 }

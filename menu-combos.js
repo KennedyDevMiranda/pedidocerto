@@ -29,7 +29,17 @@
         return 'Produtos';
     }
 
-    function campos(doc, alvo, produto) {
+    function fotoUrl(caminho, baseApi) {
+        if (typeof caminho !== 'string' || !/^\/DevMiranda_2\/imagens\/produtos\/[A-Za-z0-9_-]{1,90}\.(?:jpe?g|png|webp|bmp|gif)$/i.test(caminho))
+            return '';
+        if (!baseApi) return caminho;
+        try {
+            const base = new URL(baseApi);
+            return /^https?:$/.test(base.protocol) && !base.username && !base.password ? base.origin + caminho : '';
+        } catch { return ''; }
+    }
+
+    function campos(doc, alvo, produto, baseApi = '') {
         if (Array.isArray(produto.comboFixos) && produto.comboFixos.length) {
             const fixos = doc.createElement('p');
             fixos.textContent = 'Inclui: ' + produto.comboFixos.join(', ');
@@ -75,7 +85,20 @@
                 quantidade.setAttribute('aria-hidden', 'true');
                 remover.textContent = '−';
                 remover.setAttribute('aria-label', 'Remover uma unidade de ' + o.nome);
-                adicionar.append(nome, quantidade);
+                const moldura = doc.createElement('span');
+                moldura.className = 'combo-opcao-foto';
+                moldura.setAttribute('aria-hidden', 'true');
+                const src = fotoUrl(o.imagemUrl, baseApi);
+                if (src) {
+                    const img = doc.createElement('img');
+                    img.alt = '';
+                    img.width = img.height = 28;
+                    img.decoding = 'async';
+                    img.addEventListener('error', () => img.remove(), {once:true});
+                    img.src = src;
+                    moldura.append(img);
+                }
+                adicionar.append(moldura, nome, quantidade);
                 adicionar.addEventListener('click', () => {
                     const qtd = escolhidos.filter(id => id === o.id).length;
                     if (g.quantidade === 1) escolhidos.splice(0, escolhidos.length, ...(qtd ? [] : [o.id]));
@@ -100,7 +123,7 @@
         });
         return () => ler(produto.combo, grupos);
     }
-    function escolher(doc, produto, aplicar) {
+    function escolher(doc, produto, aplicar, baseApi = '') {
         if (doc.querySelector('dialog.combo-dialog[open]')) return;
         const d=doc.createElement('dialog'), titulo=doc.createElement('h2'), aviso=doc.createElement('p');
         const area=doc.createElement('div'), acoes=doc.createElement('div');
@@ -109,7 +132,7 @@
         d.setAttribute('aria-label','Personalizar '+produto.nome);
         aviso.setAttribute('role','status');
         cancelar.type=ok.type='button'; cancelar.textContent='Voltar'; ok.textContent='Adicionar';
-        const obter=campos(doc,area,produto);
+        const obter=campos(doc,area,produto,baseApi);
         cancelar.addEventListener('click',()=>d.close());
         ok.addEventListener('click',()=>{
             const escolha=obter();
@@ -120,7 +143,7 @@
         acoes.append(cancelar,ok); d.append(titulo,area,aviso,acoes); doc.body.append(d); d.showModal();
     }
     const chave=(id,e)=>e ? id+'|'+JSON.stringify(e):id;
-    const api = { ler, campos, escolher, chave };
+    const api = { ler, campos, escolher, chave, fotoUrl };
     if (typeof module === 'object' && module.exports) module.exports = api;
     else globalThis.MenuCombo = api;
 })();

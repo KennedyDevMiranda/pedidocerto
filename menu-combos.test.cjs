@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'), assert=require('node:assert/strict');
-const {ler,campos,chave}=require('./menu-combos.js');
+const {ler,campos,chave,fotoUrl}=require('./menu-combos.js');
 const combo=[{nome:'Whisky de 1 L',quantidade:1,opcoes:[{id:70,nome:'Tradicional',estoque:3},{id:71,nome:'Maçã verde',estoque:2}]},
 {nome:'Gelinho',quantidade:2,opcoes:[{id:90,nome:'Coco',estoque:3},{id:91,nome:'Limão',estoque:1}]}];
 
@@ -29,8 +29,8 @@ test('os produtos do grupo aparecem como botões e a seleção respeita estoque 
  const whisky=alvo.children[1].children[2].children;
  const gelos=alvo.children[2].children[2].children;
  assert.equal(gelos.length,2);
- assert.equal(whisky[0].children[0].children[0].textContent,'Whysky Tradicional');
- assert.equal(gelos[1].children[0].children[0].textContent,'Gelo Limão');
+ assert.equal(whisky[0].children[0].children[1].textContent,'Whysky Tradicional');
+ assert.equal(gelos[1].children[0].children[1].textContent,'Gelo Limão');
  whisky[0].children[0].click(); whisky[1].children[0].click();
  gelos[1].children[0].click(); gelos[1].children[0].click();
  assert.equal(obter(),null);
@@ -38,6 +38,25 @@ test('os produtos do grupo aparecem como botões e a seleção respeita estoque 
  assert.deepEqual(obter().escolhas,[[71],[90,91]]);
  gelos[1].children[1].click(); gelos[0].children[0].click();
  assert.deepEqual(obter().escolhas,[[71],[90,90]]);
+});
+
+test('miniatura só carrega imagem pública válida e preserva espaço quando não existe',()=>{
+ const base='https://fixture.example', loc='/DevMiranda_2/imagens/produtos/135-azul.webp';
+ assert.equal(fotoUrl(loc,base),base+loc);
+ assert.equal(fotoUrl(loc,''),loc);
+ for(const src of ['https://outro.test/arquivo.png','//outro.test/x.png','/DevMiranda_2/imagens/produtos/../privado/a.png',loc+'?q=1','/DevMiranda_2/imagens/produtos/x.svg'])
+  assert.equal(fotoUrl(src,base),'');
+ const criar=tag=>({tag,children:[],classList:{toggle(){}},append(...n){this.children.push(...n);},
+  setAttribute(){},addEventListener(k,fn){this[k]=fn;},remove(){this.removido=true;}});
+ const alvo=criar('div');
+ campos({createElement:criar},alvo,{combo:[{...combo[0],opcoes:[{...combo[0].opcoes[0],imagemUrl:loc},combo[0].opcoes[1]]}]},base);
+ const thumbs=alvo.children[0].children[2].children.map(l=>l.children[0].children[0]);
+ assert.ok(thumbs.every(t=>t.className==='combo-opcao-foto'));
+ assert.equal(thumbs[0].children[0].src,base+loc);
+ assert.equal(thumbs[0].children[0].width,28);
+ assert.equal(thumbs[1].children.length,0);
+ thumbs[0].children[0].error();
+ assert.equal(thumbs[0].children[0].removido,true);
 });
 
 test('tablet e QR preservam opções de duas composições do mesmo combo',()=>{

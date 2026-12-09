@@ -8,6 +8,8 @@
 .combo-escolhas .combo-opcao button:focus-visible{outline:2px solid #175683;outline-offset:-3px}
 .combo-escolhas .combo-opcao-adicionar{display:flex;align-items:center;justify-content:space-between;gap:.3rem;flex:1;text-align:left;padding:.36rem .45rem;min-width:0;border-radius:.4rem;font-size:.82rem;line-height:1.22;overflow-wrap:anywhere}
 .combo-escolhas .combo-opcao-adicionar[aria-disabled=true]{cursor:default}
+.combo-escolhas .combo-opcao-foto{flex:0 0 28px;width:28px;height:28px;display:block;overflow:hidden;border-radius:.3rem;background:#f1f4f7}
+.combo-escolhas .combo-opcao-foto img{display:block;width:28px;height:28px;max-height:28px;max-width:28px;object-fit:contain;margin:0;padding:0;border:0;border-radius:0}
 .combo-opcao-qtd{flex:none;color:#175683;font-weight:700}
 .combo-escolhas .combo-opcao-remover{flex:none;width:2.05rem;padding:0;border-left:1px solid #a9b8c7}
 .combo-opcao [hidden]{display:none!important}

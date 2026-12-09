@@ -223,7 +223,7 @@ const Kiosk = (() => {
         }
         function adicionarProduto(p) {
             if (!p || travado()) return;
-            if(Array.isArray(p.combo) && p.combo.length) globalThis.MenuCombo.escolher(doc,p,e=>alterar(globalThis.MenuCombo.chave(p.id,e.escolhas),1,p.id,e));
+            if(Array.isArray(p.combo) && p.combo.length) globalThis.MenuCombo.escolher(doc,p,e=>alterar(globalThis.MenuCombo.chave(p.id,e.escolhas),1,p.id,e),baseApi);
             else alterar(p.id,1);
         }
         function alterar(id,delta,produtoId=id,escolha=null) {

@@ -151,7 +151,7 @@ const Mesa = (() => {
                 infos.append(cria('strong',moeda.format(preco(p)/100)));
                 const item = carrinho.get(p.id), qtd = item?.quantidade || 0;
                 const add = btn(estoque(p) <= 0 ? 'Indisponível' : qtd >= estoque(p) ? 'Limite no carrinho' : 'Adicionar',
-                    () => Array.isArray(p.combo) && p.combo.length ? globalThis.MenuCombo.escolher(doc,p,e=>mudarQuantidade(globalThis.MenuCombo.chave(p.id,e.escolhas),1,p.id,e)) : mudarQuantidade(p.id,1), 'Adicionar '+p.nome);
+                    () => Array.isArray(p.combo) && p.combo.length ? globalThis.MenuCombo.escolher(doc,p,e=>mudarQuantidade(globalThis.MenuCombo.chave(p.id,e.escolhas),1,p.id,e),api) : mudarQuantidade(p.id,1), 'Adicionar '+p.nome);
                 add.disabled = !pronta || travado() || estoque(p) <= qtd || (!item && carrinho.size >= 30);
                 infos.append(add); card.append(infos); wrap.append(card);
             }
