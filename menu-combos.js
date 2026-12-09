@@ -14,9 +14,19 @@
                 total.set(id, usados);
                 nomes.push(o.nome);
             }
-            etiquetas.push(g.nome + ': ' + nomes.join(', '));
+            etiquetas.push(nomeGrupo(g) + ': ' + nomes.join(', '));
         }
         return { escolhas: escolhas.map(g => [...g].sort((a,b) => a-b)), detalhes: etiquetas.join(' • ') };
+    }
+
+
+    function nomeGrupo(g) {
+        const nome = String(g.nome ?? '').trim();
+        if (nome && !/^\d+$/.test(nome)) return nome;
+        const visiveis = g.opcoes.filter(o => o.estoque > 0);
+        if (visiveis.length && visiveis.every(o => /^gelo\b/i.test(o.nome))) return 'Gelos';
+        if (visiveis.length && visiveis.every(o => /\b(?:whisky|whysky|whiskey)\b/i.test(o.nome))) return 'Garrafa de whisky';
+        return 'Produtos';
     }
 
     function campos(doc, alvo, produto) {
@@ -25,30 +35,70 @@
             fixos.textContent = 'Inclui: ' + produto.comboFixos.join(', ');
             alvo.append(fixos);
         }
-        const lista = produto.combo.map(g => {
-            const grupo = doc.createElement('fieldset');
+        const grupos = produto.combo.map(g => {
+            const grupo = doc.createElement('fieldset'), titulo = doc.createElement('legend');
+            const estado = doc.createElement('p'), grade = doc.createElement('div');
+            const escolhidos = [], botoes = [];
             grupo.className = 'combo-escolhas';
-            const titulo = doc.createElement('legend');
-            titulo.textContent = g.nome;
-            grupo.append(titulo);
-            const selects = [];
-            for (let i = 0; i < g.quantidade; i++) {
-                const rotulo = doc.createElement('label'), select = doc.createElement('select'), vazio = doc.createElement('option');
-                rotulo.textContent = g.quantidade === 1 ? 'Escolha uma opção' : 'Opção ' + (i+1);
-                select.setAttribute('aria-label', g.nome + (g.quantidade === 1 ? '' : ' ' + (i+1)));
-                vazio.textContent = 'Selecione'; vazio.value = '';
-                select.append(vazio);
-                for (const o of g.opcoes) {
-                    const op = doc.createElement('option');
-                    op.value = String(o.id); op.textContent = o.nome;
-                    select.append(op);
+            titulo.textContent = nomeGrupo(g);
+            estado.className = 'combo-escolhas-estado';
+            estado.setAttribute('aria-live', 'polite');
+            grade.className = 'combo-opcoes';
+            function atualizar() {
+                const n = escolhidos.length;
+                estado.textContent = g.quantidade === 1 ? (n ? '1 de 1 selecionado' : 'Escolha 1 produto') :
+                    (n ? n + ' de ' + g.quantidade + ' selecionados' : 'Escolha ' + g.quantidade + ' produtos');
+                for (const {o, linha, adicionar, remover, quantidade} of botoes) {
+                    const qtd = escolhidos.filter(id => id === o.id).length;
+                    linha.classList.toggle('combo-opcao-selecionada', qtd > 0);
+                    remover.hidden = !qtd || g.quantidade === 1;
+                    quantidade.textContent = qtd ? String(qtd) + '×' : '+';
+                    quantidade.hidden = g.quantidade === 1 && !qtd;
+                    if (g.quantidade === 1) {
+                        adicionar.setAttribute('aria-pressed', String(qtd > 0));
+                        adicionar.setAttribute('aria-disabled', String(o.estoque < 1));
+                    } else {
+                        adicionar.setAttribute('aria-label', (qtd ? qtd + ' selecionado(s) de ' : 'Adicionar ') + o.nome);
+                        adicionar.setAttribute('aria-disabled', String(n >= g.quantidade || qtd >= o.estoque));
+                    }
                 }
-                rotulo.append(select); grupo.append(rotulo); selects.push(select);
             }
+            for (const o of g.opcoes.filter(o => o.estoque > 0)) {
+                const linha = doc.createElement('div'), adicionar = doc.createElement('button'), remover = doc.createElement('button');
+                const nome = doc.createElement('span'), quantidade = doc.createElement('span');
+                linha.className = 'combo-opcao';
+                adicionar.className = 'combo-opcao-adicionar';
+                remover.className = 'combo-opcao-remover';
+                quantidade.className = 'combo-opcao-qtd';
+                adicionar.type = remover.type = 'button';
+                nome.textContent = o.nome;
+                quantidade.setAttribute('aria-hidden', 'true');
+                remover.textContent = '−';
+                remover.setAttribute('aria-label', 'Remover uma unidade de ' + o.nome);
+                adicionar.append(nome, quantidade);
+                adicionar.addEventListener('click', () => {
+                    const qtd = escolhidos.filter(id => id === o.id).length;
+                    if (g.quantidade === 1) escolhidos.splice(0, escolhidos.length, ...(qtd ? [] : [o.id]));
+                    else if (escolhidos.length < g.quantidade && qtd < o.estoque) escolhidos.push(o.id);
+                    atualizar();
+                });
+                remover.addEventListener('click', () => {
+                    const i = escolhidos.lastIndexOf(o.id);
+                    if (i >= 0) escolhidos.splice(i,1);
+                    atualizar();
+                    if (!escolhidos.includes(o.id)) adicionar.focus();
+                });
+                botoes.push({o, linha, adicionar, remover, quantidade});
+                linha.append(adicionar,remover);
+                grade.append(linha);
+            }
+            atualizar();
+            if (!botoes.length) estado.textContent = 'Nenhum produto disponível neste grupo.';
+            grupo.append(titulo,estado,grade);
             alvo.append(grupo);
-            return selects;
+            return escolhidos;
         });
-        return () => ler(produto.combo, lista.map(g => g.map(s => Number(s.value))));
+        return () => ler(produto.combo, grupos);
     }
     function escolher(doc, produto, aplicar) {
         if (doc.querySelector('dialog.combo-dialog[open]')) return;

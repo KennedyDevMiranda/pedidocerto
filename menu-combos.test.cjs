@@ -14,17 +14,30 @@ test('valida garrafa e dois gelos, inclusive sabores distintos ou repetidos',()=
  assert.notEqual(chave(2,[[70],[90,91]]),chave(2,[[71],[90,91]]));
 });
 
-test('os controles do produto têm seleções separadas que chegam ao pedido',()=>{
- const controles=[];
- const criar=tag=>({tag,children:[],append(...n){this.children.push(...n);},setAttribute(){},value:''});
- const doc={createElement(tag){const n=criar(tag);if(tag==='select') controles.push(n);return n;}};
+
+test('os produtos do grupo aparecem como botões e a seleção respeita estoque e quantidade',()=>{
+ const criar=tag=>({tag,children:[],attrs:{},classList:{toggle(){}},
+  append(...n){this.children.push(...n);},setAttribute(k,v){this.attrs[k]=v;},addEventListener(_,fn){this.click=fn;},focus(){}});
+ const doc={createElement:criar};
  const alvo=criar('div');
- const obter=campos(doc,alvo,{combo,comboFixos:['2× Copo 700 ml']});
+ const obter=campos(doc,alvo,{combo:[{...combo[0],nome:'1',opcoes:combo[0].opcoes.map(o=>({...o,nome:'Whysky '+o.nome}))},
+   {...combo[1],nome:'2',opcoes:[...combo[1].opcoes.map(o=>({...o,nome:'Gelo '+o.nome})),{id:93,nome:'Esgotado',estoque:0}]}],
+   comboFixos:['2× Copo 700 ml']});
  assert.equal(alvo.children[0].textContent,'Inclui: 2× Copo 700 ml');
- assert.equal(controles.length,3);
+ assert.equal(alvo.children[1].children[0].textContent,'Garrafa de whisky');
+ assert.equal(alvo.children[2].children[0].textContent,'Gelos');
+ const whisky=alvo.children[1].children[2].children;
+ const gelos=alvo.children[2].children[2].children;
+ assert.equal(gelos.length,2);
+ assert.equal(whisky[0].children[0].children[0].textContent,'Whysky Tradicional');
+ assert.equal(gelos[1].children[0].children[0].textContent,'Gelo Limão');
+ whisky[0].children[0].click(); whisky[1].children[0].click();
+ gelos[1].children[0].click(); gelos[1].children[0].click();
  assert.equal(obter(),null);
- controles[0].value='71'; controles[1].value='91'; controles[2].value='90';
+ gelos[0].children[0].click(); gelos[0].children[0].click();
  assert.deepEqual(obter().escolhas,[[71],[90,91]]);
+ gelos[1].children[1].click(); gelos[0].children[0].click();
+ assert.deepEqual(obter().escolhas,[[71],[90,90]]);
 });
 
 test('tablet e QR preservam opções de duas composições do mesmo combo',()=>{

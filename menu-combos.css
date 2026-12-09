@@ -1,7 +1,16 @@
-.combo-escolhas{margin:.55rem 0;padding:.6rem;border:1px solid #a9b8c7;border-radius:.55rem;min-width:0}
-.combo-escolhas legend{padding:0 .2rem;font-weight:700}
-.combo-escolhas label{display:block;margin:.25rem 0;font-size:.9rem}
-.combo-escolhas select{display:block;width:100%;box-sizing:border-box;margin:.2rem 0;padding:.5rem;color:#142438;background:#fff;border:1px solid #8498a9;border-radius:.45rem;font:inherit}
+.combo-escolhas{margin:.55rem 0;padding:.6rem;border:1px solid #a9b8c7;border-radius:.65rem;min-width:0}
+.combo-escolhas legend{padding:0 .25rem;font-weight:700}
+.combo-escolhas .combo-escolhas-estado{margin:0 0 .45rem;font-size:.85rem;color:#3b536f}
+.combo-opcoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));gap:.4rem}
+.combo-opcao{min-width:0;display:flex;align-items:stretch;border:1px solid #a9b8c7;border-radius:.45rem;background:#fff;color:#142438}
+.combo-opcao-selecionada{border-color:#175683;background:#e8f4ff;box-shadow:inset 0 0 0 1px #175683}
+.combo-escolhas .combo-opcao button{margin:0;color:inherit;background:transparent;border:0;min-height:44px;font:inherit;cursor:pointer}
+.combo-escolhas .combo-opcao button:focus-visible{outline:2px solid #175683;outline-offset:-3px}
+.combo-escolhas .combo-opcao-adicionar{display:flex;align-items:center;justify-content:space-between;gap:.3rem;flex:1;text-align:left;padding:.36rem .45rem;min-width:0;border-radius:.4rem;font-size:.82rem;line-height:1.22;overflow-wrap:anywhere}
+.combo-escolhas .combo-opcao-adicionar[aria-disabled=true]{cursor:default}
+.combo-opcao-qtd{flex:none;color:#175683;font-weight:700}
+.combo-escolhas .combo-opcao-remover{flex:none;width:2.05rem;padding:0;border-left:1px solid #a9b8c7}
+.combo-opcao [hidden]{display:none!important}
 .cart-item-info .combo-resumo{display:block;line-height:1.3;margin:.2rem 0}
 .combo-dialog{box-sizing:border-box;max-width:min(92vw,30rem);max-height:86vh;overflow:auto;padding:1rem;border:1px solid #a9b8c7;border-radius:.8rem;color:#142438;background:#fff}
 .combo-dialog::backdrop{background:#142438aa}
