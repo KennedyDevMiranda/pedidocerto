@@ -571,8 +571,7 @@ body {
 
 /* ---- Summary Box ---- */
 
-.summary-box,
-.review-grid {
+.summary-box {
     display: grid;
     gap: 12px;
     margin-top: 16px;
@@ -582,8 +581,7 @@ body {
     grid-template-columns: repeat(3, 1fr);
 }
 
-.summary-card,
-.review-card {
+.summary-card {
     background: linear-gradient(180deg, #ffffff 0%, #f6f9fd 100%);
     border: 1px solid var(--border);
     border-radius: 18px;
@@ -593,8 +591,7 @@ body {
     word-break: break-word;
 }
 
-.summary-card.highlight,
-.review-card.highlight {
+.summary-card.highlight {
     background: linear-gradient(135deg, var(--primary), var(--primary-2));
     color: #fff;
 }
@@ -611,8 +608,7 @@ body {
 }
 
 .summary-card.highlight .label,
-.summary-card.highlight .value,
-.review-card.highlight * {
+.summary-card.highlight .value {
     color: #fff;
 }
 
@@ -680,28 +676,6 @@ body {
     color: #fff;
     border-color: transparent;
     box-shadow: 0 8px 18px rgba(18,58,111,.15);
-}
-
-/* ---- Review Grid ---- */
-
-.review-grid {
-    grid-template-columns: repeat(2, 1fr);
-}
-
-.review-card.full {
-    grid-column: span 2;
-}
-
-.review-card h3 {
-    font-size: .95rem;
-    font-weight: 700;
-    line-height: 1.3;
-    margin-bottom: 8px;
-    color: var(--primary);
-}
-
-.review-card.highlight h3 {
-    color: rgba(255,255,255,.8);
 }
 
 /* ---- Buttons ---- */
@@ -932,15 +906,10 @@ body {
 @media (max-width: 768px) {
     .summary-box,
     .payment-grid,
-    .review-grid,
     .row.two,
     .inline-group,
     .cart-item {
         grid-template-columns: 1fr;
-    }
-
-    .review-card.full {
-        grid-column: span 1;
     }
 
     .hero-card {
@@ -1944,20 +1913,6 @@ body {
     transform: translateY(-2px);
 }
 
-.review-card {
-    animation: fadeInUp .4s ease-out both;
-    transition: transform .2s ease;
-}
-
-.review-card:nth-child(1) { animation-delay: .0s; }
-.review-card:nth-child(2) { animation-delay: .06s; }
-.review-card:nth-child(3) { animation-delay: .12s; }
-.review-card:nth-child(4) { animation-delay: .18s; }
-
-.review-card:hover {
-    transform: translateY(-2px);
-}
-
 /* ── Cupons banner ── */
 
 .cupons-banner {
@@ -2332,4 +2287,39 @@ body:has(#formPedido:not([hidden]) [data-step="1"].active) .toast.show { bottom:
 [data-step="5"] .sticky-actions.dual { flex-direction: row; gap: 8px; margin-top: 11px; }
 @media (max-width: 620px) {
     .wizard-shell:has([data-step="5"].active) { padding: 0; border: 0; background: none; box-shadow: none; }
+}
+
+/* Revisão final: um resumo com divisórias, sem cartões repetidos. */
+[data-step="6"] { padding: clamp(12px, 2.8vw, 20px); }
+[data-step="6"] .section-head { margin-bottom: 10px; }
+.revisao-resumo {
+    border: 1px solid var(--border); border-radius: 12px;
+    line-height: 1.4; font-size: .875rem; overflow-wrap: anywhere;
+}
+.revisao-resumo h3 { color: var(--primary); font-size: .875rem; margin: 0 0 3px; }
+.revisao-resumo :is(p, ul, dl, dd) { margin: 0; }
+.revisao-dados, .revisao-fechamento { display: grid; gap: 8px 16px; }
+.revisao-dados, .revisao-produtos, .revisao-fechamento { padding: 9px 11px; }
+.revisao-produtos, .revisao-fechamento { border-top: 1px solid var(--border); }
+#reviewCliente p:first-child { font-weight: 650; }
+#reviewCliente p + p, #reviewPagamento p + p, .revisao-observacao { color: var(--muted); }
+.revisao-itens { list-style: none; padding: 0; }
+.revisao-itens li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 7px; padding: 4px 0; }
+.revisao-itens li + li { border-top: 1px solid var(--border); }
+.revisao-qtd { color: var(--primary); background: #edf4fc; border-radius: 5px; padding: 1px 5px; white-space: nowrap; }
+.revisao-preco, #reviewValores dd { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.revisao-resumo .revisao-observacao { margin-top: 4px; }
+.revisao-fechamento { background: #f6faff; border-radius: 0 0 11px 11px; align-items: start; }
+#reviewValores > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 8px; padding: 1px 0; }
+#reviewValores dd { text-align: right; }
+.revisao-desconto { color: #166534; }
+#reviewValores .revisao-total { border-top: 1px solid var(--border); padding-top: 5px; margin-top: 3px; color: var(--primary); font-size: 1rem; font-weight: 800; }
+[data-step="6"] .sticky-actions.dual { flex-direction: row; gap: 8px; margin-top: 10px; }
+[data-step="6"] .sticky-actions.dual .btn { min-height: 44px; padding: 6px 9px; }
+[data-step="6"] .sticky-actions.dual .btn-secondary { flex: 0 1 26%; }
+@media (min-width: 621px) {
+    .revisao-dados, .revisao-fechamento { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
+@media (max-width: 620px) {
+    .wizard-shell:has([data-step="6"].active) { padding: 0; border: 0; background: none; box-shadow: none; }
 }

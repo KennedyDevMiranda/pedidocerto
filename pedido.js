@@ -974,21 +974,42 @@ function validarEtapaAtual() {
 
 function preencherRevisao() {
     const { subtotal, taxaEntrega, desconto, total } = getResumo();
-    const linhas = (id, textos) => {
-        document.getElementById(id).replaceChildren(...textos.filter(Boolean).map(texto => {
-            const p = document.createElement('p');
-            p.textContent = texto;
-            return p;
-        }));
+    const elemento = (tag, texto, classe) => {
+        const el = document.createElement(tag);
+        if (texto !== undefined) el.textContent = texto;
+        if (classe) el.className = classe;
+        return el;
     };
+    const linhas = (id, textos) => {
+        document.getElementById(id).replaceChildren(...textos.filter(Boolean).map(texto => elemento('p', texto)));
+    };
+    const retirada = state.modoEntrega === 'retirada';
     linhas('reviewCliente', [state.cliente.nome, state.cliente.telefone]);
-    linhas('reviewEndereco', [state.modoEntrega === 'retirada' ? 'Retirada: ' + (state.enderecoLoja || 'na loja') : montarEnderecoString()]);
-    linhas('reviewItens', state.carrinho.map(i => i.quantidade + ' × ' + i.nome + ' — ' + formatCurrency(i.quantidade * i.preco)));
-    linhas('reviewPagamento', [FORMAS_PAGAMENTO[state.formaPagamento]]);
-    linhas('reviewValores', ['Subtotal: ' + formatCurrency(subtotal), 'Taxa de entrega: ' + formatCurrency(taxaEntrega),
-        desconto > 0 ? 'Desconto do cupom: −' + formatCurrency(desconto) : '',
-        'Total: ' + formatCurrency(total), state.trocoPara > 0 ? 'Troco para: ' + formatCurrency(state.trocoPara) : '',
-        state.observacao ? 'Obs: ' + state.observacao : '']);
+    document.getElementById('reviewModoEntrega').textContent = retirada ? 'Retirada na loja' : 'Entrega';
+    document.getElementById('reviewEndereco').textContent = retirada ? (state.enderecoLoja || '') : montarEnderecoString();
+    document.getElementById('reviewItens').replaceChildren(...state.carrinho.map(item => {
+        const linha = elemento('li');
+        linha.append(elemento('span', item.quantidade + ' ×', 'revisao-qtd'),
+            elemento('span', item.nome),
+            elemento('strong', formatCurrency(item.quantidade * item.preco), 'revisao-preco'));
+        return linha;
+    }));
+    const observacao = document.getElementById('reviewObservacao');
+    observacao.hidden = !state.observacao;
+    observacao.textContent = state.observacao ? 'Observação: ' + state.observacao : '';
+    linhas('reviewPagamento', [FORMAS_PAGAMENTO[state.formaPagamento],
+        state.trocoPara > 0 ? 'Troco para: ' + formatCurrency(state.trocoPara) : '']);
+    const valor = (rotulo, texto, classe) => {
+        const linha = elemento('div', undefined, classe);
+        linha.append(elemento('dt', rotulo), elemento('dd', texto));
+        return linha;
+    };
+    document.getElementById('reviewValores').replaceChildren(
+        valor('Subtotal', formatCurrency(subtotal)),
+        valor(retirada ? 'Taxa de entrega' : 'Entrega', retirada ? 'Sem taxa' : formatCurrency(taxaEntrega)),
+        ...(desconto > 0 ? [valor('Desconto do cupom', '−' + formatCurrency(desconto), 'revisao-desconto')] : []),
+        valor('Total', formatCurrency(total), 'revisao-total')
+    );
 }
 
 function montarPayload() {

@@ -394,3 +394,34 @@ test('cupom confirma o subtotal no servidor, invalida ao alterar itens e recalcu
  assert.equal(ctx.cupomAtual(),null);
  assert.match(el('avisoCupom').textContent,/preço dos itens mudou/);
 });
+
+test('revisao compacta conserva dados e limpa desconto, troco e observacao ao revisar novamente', () => {
+ const nodes = new Map();
+ const create = tag => ({tag, textContent:'', hidden:false, children:[],
+  append(...children){this.children.push(...children);}, replaceChildren(...children){this.children=children;}});
+ const el = id => {if (!nodes.has(id)) nodes.set(id, create(id));return nodes.get(id);};
+ const state={cliente:{nome:'Cliente Teste',telefone:'(27) 99999-0000'},modoEntrega:'novo',
+  carrinho:[{nome:'Suco <especial>',quantidade:2,preco:5}],formaPagamento:1,trocoPara:20,observacao:'Sem gelo'};
+ let resumo={subtotal:10,taxaEntrega:3,desconto:2,total:11};
+ const ctx=vm.createContext({state,document:{getElementById:el,createElement:create},getResumo:()=>resumo,
+  formatCurrency:String,FORMAS_PAGAMENTO:{1:'Dinheiro',3:'Crédito'},montarEnderecoString:()=> 'Rua Teste, nº 4, Bloco A'});
+ vm.runInContext(grab('function preencherRevisao()', 'function montarPayload()'),ctx);
+ const filhos = node => node.children.map(x=>x.textContent);
+ const valores = () => el('reviewValores').children.map(filhos);
+ ctx.preencherRevisao();
+ assert.deepEqual(filhos(el('reviewCliente')),['Cliente Teste','(27) 99999-0000']);
+ assert.equal(el('reviewEndereco').textContent,'Rua Teste, nº 4, Bloco A');
+ assert.deepEqual(filhos(el('reviewItens').children[0]),['2 ×','Suco <especial>','10']);
+ assert.equal(el('reviewObservacao').textContent,'Observação: Sem gelo');
+ assert.deepEqual(filhos(el('reviewPagamento')),['Dinheiro','Troco para: 20']);
+ assert.deepEqual(valores(),[['Subtotal','10'],['Entrega','3'],['Desconto do cupom','−2'],['Total','11']]);
+ Object.assign(state,{modoEntrega:'retirada',enderecoLoja:'Rua da loja',formaPagamento:3,trocoPara:0,observacao:''});
+ resumo={subtotal:10,taxaEntrega:0,desconto:0,total:10};
+ ctx.preencherRevisao();
+ assert.equal(el('reviewModoEntrega').textContent,'Retirada na loja');
+ assert.equal(el('reviewEndereco').textContent,'Rua da loja');
+ assert.equal(el('reviewObservacao').hidden,true);
+ assert.equal(el('reviewObservacao').textContent,'');
+ assert.deepEqual(filhos(el('reviewPagamento')),['Crédito']);
+ assert.deepEqual(valores(),[['Subtotal','10'],['Taxa de entrega','Sem taxa'],['Total','10']]);
+});

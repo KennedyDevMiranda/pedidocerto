@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" />
-    <link rel="stylesheet" href="pedido.css?v=pagamento-cupom-1" />
+    <link rel="stylesheet" href="pedido.css?v=revisao-compacta-1" />
 </head>
 <body>
     <main class="app-shell">
@@ -265,29 +265,31 @@
                 <section class="step-card" data-step="6">
                     <div class="section-head">
                         <h2>Revisão final</h2>
-                        <p>Confira todas as informações antes de enviar o pedido.</p>
+                        <p>Confira os dados antes de enviar.</p>
                     </div>
 
-                    <div class="review-grid">
-                        <div class="review-card">
-                            <h3>👤 Cliente</h3>
-                            <div id="reviewCliente"></div>
+                    <div class="revisao-resumo">
+                        <div class="revisao-dados">
+                            <section>
+                                <h3>Cliente</h3>
+                                <div id="reviewCliente"></div>
+                            </section>
+                            <section>
+                                <h3 id="reviewModoEntrega">Recebimento</h3>
+                                <p id="reviewEndereco"></p>
+                            </section>
                         </div>
-                        <div class="review-card">
-                            <h3>📍 Endereço de Entrega</h3>
-                            <div id="reviewEndereco"></div>
-                        </div>
-                        <div class="review-card full">
-                            <h3>📦 Itens do Pedido</h3>
-                            <div id="reviewItens"></div>
-                        </div>
-                        <div class="review-card">
-                            <h3>💰 Pagamento</h3>
-                            <div id="reviewPagamento"></div>
-                        </div>
-                        <div class="review-card highlight">
-                            <h3>Valores</h3>
-                            <div id="reviewValores"></div>
+                        <section class="revisao-produtos">
+                            <h3>Itens do pedido</h3>
+                            <ul id="reviewItens" class="revisao-itens" role="list"></ul>
+                            <p id="reviewObservacao" class="revisao-observacao" hidden></p>
+                        </section>
+                        <div class="revisao-fechamento">
+                            <section>
+                                <h3>Pagamento</h3>
+                                <div id="reviewPagamento"></div>
+                            </section>
+                            <dl id="reviewValores" aria-label="Valores do pedido"></dl>
                         </div>
                     </div>
 
@@ -382,6 +384,6 @@
     </div>
 
     <script src="config.js"></script>
-    <script src="pedido.js?v=pagamento-cupom-1"></script>
+    <script src="pedido.js?v=revisao-compacta-1"></script>
 </body>
 </html>
